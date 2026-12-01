@@ -7,7 +7,7 @@
 
 We **prove:** signed capabilities, delegation chains (≤ 8), offline verification, gossip-backed revocation, and **cryptographic** forgery rejection.
 
-We **do not prove (yet):** economic Sybil resistance, global reputation, privacy-preserving verification, key rotation, or revocation under eclipse/partition.
+We **do not prove (yet):** economic Sybil resistance, which root issuer a verifier should trust, global reputation, privacy-preserving verification, key rotation, or revocation under eclipse or WAN partition. A loopback split/heal test reloads a JSONL log and republishes on GossipSub. It is not a measured scenario.
 
 ---
 
@@ -15,7 +15,7 @@ We **do not prove (yet):** economic Sybil resistance, global reputation, privacy
 
 We consider a libp2p network of N peers. Each peer has:
 - A unique **PeerID** derived from an Ed25519 keypair
-- A local **Revocation Registry** (in-memory)
+- A local **Revocation Registry** (process memory, or a JSONL file when `revocationStorePath` is set)
 - A **TrustManager** instance that can issue, verify, and revoke capability tokens
 
 Peers communicate over:
@@ -50,6 +50,7 @@ We assume the adversary **cannot**:
 | Revoked token replay | `scenario-02-revocation-timing` | Revocation registry blocks — PASS |
 | Delegation forgery (non-delegatable token re-used) | `scenario-03-sybil-probe` | Chain check rejects — PASS |
 | Sybil eclipse of revocation broadcast | Not in v0.1 test suite | Documented gap — GossipSub ≠ guaranteed delivery |
+| Revocation during a loopback split, then heal after issuer restart | `packages/node/test/revocation-partition.test.js` | Registries converge after `syncRevocations`. Not a scenario row, not WAN, not eclipse |
 | Broken chain linkage / wrong parent | `scenario-04` | `verifyChain` rejects — PASS |
 | Concurrent revocations | `scenario-05` | Both IDs in registry before reject |
 
@@ -58,7 +59,7 @@ We assume the adversary **cannot**:
 ## 3. Trust Assumptions
 
 - **Issuers are trusted** at the root. If the root issuer is compromised, all its tokens and descendants are compromised. This is analogous to a CA compromise and is noted as a limitation.
-- **GossipSub mesh** provides eventual delivery of revocations, but does not guarantee timing bounds in adversarial conditions.
+- **GossipSub mesh** delivers revocations while peers stay in the mesh, and does not guarantee timing bounds in adversarial conditions. A split that outlives the message cache needs `syncRevocations` on the same topic.
 - **PeerID freshness** is not verified — a peer could reuse an old PeerID. Identity continuity is out of scope for this prototype.
 
 ---
@@ -71,7 +72,7 @@ We assume the adversary **cannot**:
 
 3. **No ZK privacy.** A verifier sees the full delegation chain: depth *d* shows the root issuer plus *d* subject PeerIDs when parties are distinct (analytic; scenario 01 records `chainLength`). Privacy-preserving verification is future work. An issuance-rate-limit design for economic Sybil tests is in `docs/SCENARIO-06-DESIGN.md` and is not implemented.
 
-4. **In-memory state.** A node restart clears its revocation registry, temporarily opening a replay window.
+4. **Revocation state.** Scenarios 01–05 keep the registry in process memory, so a restart clears it. A node that sets `revocationStorePath` reloads an append-only JSONL log. That log is local state the node already accepted. Other peers still check the signature before recording a republished event. A split longer than GossipSub’s message cache is healed by `syncRevocations` on the same topic, not by the cache. The loopback Jest test checks that path. It does not measure eclipse or WAN delay.
 
 ---
 

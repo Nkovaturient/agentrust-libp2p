@@ -3,6 +3,9 @@
   "version": "0.1.0",
   "description": "Capability tokens, delegation chains, and revocation for libp2p",
   "type": "module",
+  "dependencies": {
+    "@libp2p/peer-id": "^5.1.9"
+  },
   "main": "src/TrustManager.js",
   "exports": {
     ".": "./src/TrustManager.js",

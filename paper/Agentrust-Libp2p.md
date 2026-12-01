@@ -81,7 +81,7 @@ parentTokenId — tokenId of the parent (null for root tokens)
 signature     — base64url Ed25519 signature over canonical JSON payload
 ```
 
-The signature is computed over all fields except `signature` itself, with keys sorted lexicographically to ensure canonical form. This design means verification requires only the issuer's public key, which is either already known (the peer is connected) or derivable from their PeerID.
+The signature is computed over all fields except `signature` itself, with keys sorted lexicographically to ensure canonical form. Verification uses the issuer's public key. For Ed25519, that key is embedded in the Peer ID: `publicKeyFromPeerId` calls `peerIdFromString(issuer).publicKey` (`Ed25519PeerId.publicKey`, identity multihash `0x00`). `registerPeer` does not override that key. Which Peer ID is allowed to be a root issuer is not decided by this lookup. v0.1 has no root allowlist.
 
 ### 3.2 Delegation Chain
 
@@ -105,7 +105,9 @@ Any node holding the public keys of all issuers in the chain can verify it indep
 
 The issuer of a token may revoke it by publishing a signed `RevocationEvent` on the GossipSub topic `/agentrust/1.0.0/revocations`. The event carries the `tokenId`, the revoker's PeerID, a timestamp, and an Ed25519 signature.
 
-Each node maintains an in-memory Revocation Registry. On receiving a valid revocation event, the node records the `tokenId`. All subsequent chain verifications check the registry first. Cascade revocation is implicit: revoking a root token invalidates all descendant tokens because chain verification walks upward through `parentTokenId`.
+Each node keeps one Revocation Registry. Scenarios 01–05 use the in-memory map. If `revocationStorePath` is set, `record` appends the signed event to a JSONL file and a new process loads it. On receiving a valid revocation event, the node records the `tokenId`. All subsequent chain verifications check the registry first. Cascade revocation is implicit: revoking a root token invalidates all descendant tokens because chain verification walks upward through `parentTokenId`.
+
+After a partition, GossipSub's message cache is not the heal. `syncRevocations` republishes stored events on `/agentrust/1.0.0/revocations` once the mesh is non-empty, and the receiver checks the signature before recording. A loopback Jest test covers a split, an issuer restart from the file, and heal. That test is not a §6 result and states no WAN latency.
 
 **Revocation window.** Between the moment of revocation and full GossipSub propagation, a revoked token may still be accepted by nodes that have not yet received the event. This window is bounded by GossipSub's expected O(log N) propagation rounds (§6.2) but is a real security consideration documented in the threat model.
 
@@ -138,8 +140,8 @@ An attacker generating a new Ed25519 keypair (and thus a new PeerID) cannot forg
 Each libp2p node instantiates a single `TrustManager`, which wraps:
 - **Capability issuance** (`capability.js`): signs new tokens with the node's Ed25519 key
 - **Delegation chain verification** (`delegation.js`): walks the chain, checks each token
-- **Revocation registry** (`revocation.js`): in-memory store, updated via GossipSub subscription
-- **Public key cache**: maps PeerID strings to resolved public keys
+- **Revocation registry** (`revocation.js`): one store, in memory unless a JSONL path is set; GossipSub subscription plus republish on heal
+- **Issuer keys**: Ed25519 public key read from the Peer ID. A cache remains only for Peer IDs that do not embed a key
 
 ---
 
@@ -165,12 +167,12 @@ Each libp2p node instantiates a single `TrustManager`, which wraps:
 | Protocol spec | ✅ Complete | `docs/PROTOCOL_SPEC.md` |
 | `capability.js` | ✅ Complete | Issue, sign, verify single token |
 | `delegation.js` | ✅ Complete | Chain build, verify, summarise |
-| `revocation.js` | ✅ Complete | Registry + GossipSub broadcast/subscribe |
+| `revocation.js` | ✅ Complete | Registry, optional JSONL log, GossipSub broadcast/subscribe, republish on heal |
 | `TrustManager.js` | ✅ Complete | Unified facade |
 | `createNode.js` | ✅ Complete | libp2p node factory |
 | Experiment runner | ✅ Complete | 5 scenarios, structured JSON metrics, `local` and `docker` modes |
 | Docker Compose testnet | ✅ Complete | `docker compose up` builds the image, forms the mesh, runs 5/5 scenarios, writes results to the host |
-| Unit tests | ✅ Complete | 27 tests across `capability.js` and `delegation.js` |
+| Unit tests | ✅ Complete | 34 tests: capability, delegation, embedded Peer ID keys, JSONL revocation log, loopback partition heal |
 | ZK reputation | 📄 Design only | See §7 — not implemented |
 
 ### 5.3 Repository
@@ -301,7 +303,7 @@ The canonical local run (1.78 ms) sits inside the five-run range (1.59–3.08 ms
 
 ### 7.1 Implemented Limitations
 
-- **In-memory state only.** The revocation registry is not persisted. A node restart creates a brief window where previously revoked tokens could be accepted.
+- **Revocation persistence is opt-in.** Scenarios 01–05 leave the registry in process memory, so a restart clears it. A node that sets `revocationStorePath` reloads a JSONL log. Partition heal by republishing that log is implemented and covered by a loopback test. It is **[PLANNED]** as a measured scenario: no result file, no WAN latency, no eclipse result.
 - **No identity continuity.** If a node rotates its keypair, all its issued tokens become unverifiable. Key rotation is an open problem noted in the libp2p specs.
 - **Single host only.** Experiments run either as five in-process nodes or as five containers on one Docker bridge network. Behaviour at scale (hundreds of nodes, realistic WAN latency) is not measured.
 - **Max 8-hop chains.** This bounds verification cost but may be insufficient for deep organisational hierarchies.
@@ -311,7 +313,7 @@ The canonical local run (1.78 ms) sits inside the five-run range (1.59–3.08 ms
 AgentTrust provides cryptographic Sybil resistance (you cannot forge tokens for keys you don't hold) but not economic Sybil resistance (an adversary can generate unlimited fresh keypairs and request legitimate capabilities from cooperative issuers). Addressing this requires either:
 - **Staking / proof-of-work** at capability request time
 - **Web of trust / transitive reputation** (peers only issue to nodes already trusted by other nodes they trust)
-- **Rate limiting** at the issuer (outside the protocol)
+- **Rate limiting** at the issuer (outside the protocol). `docs/SCENARIO-06-DESIGN.md` specifies the pass rule (`accepted === limit`, one rejection, `rejectedReason` `issuance limit exceeded`). That scenario is not implemented and is not **[MEASURED]**.
 
 ### 7.3 Chain disclosure and zero-knowledge reputation
 
@@ -326,7 +328,7 @@ This is listed as future work. No ZK implementation is included in this prototyp
 
 ### 7.4 Revocation Completeness
 
-GossipSub provides probabilistic eventual delivery, not guaranteed delivery. An adversary who can partition the network may prevent revocation events from reaching some nodes. Stronger revocation guarantees (e.g., periodic full-state sync, revocation accumulator with Merkle proofs) are proposed as future protocol extensions.
+GossipSub provides probabilistic eventual delivery, not guaranteed delivery. An adversary who can partition the network may prevent revocation events from reaching some nodes. The prototype's heal is a republish of the local revocation log on the same topic after the mesh is non-empty (`syncRevocations`). That is not a measured WAN or eclipse result. A revocation accumulator is not implemented.
 
 
 ## 8. Contribution to Resilient Networking

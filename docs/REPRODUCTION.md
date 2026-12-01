@@ -1,0 +1,59 @@
+# Reproducing AgentTrust experiments
+
+HTTP in Docker is lab orchestration only. Trust bytes are signed capability tokens and signed GossipSub revocation events.
+
+Roadmap items that are **not** measured scenarios: economic Sybil resistance, which root issuer to trust, reputation, key rotation, and zero-knowledge proofs. A JSONL revocation log and a loopback split/heal test exist; scenarios 01–05 still use the in-memory registry. See paper §7, `docs/threat-model.md`, and `docs/SCENARIO-06-DESIGN.md`.
+
+## Prerequisites
+
+- Node.js 22 or newer
+- npm
+- Docker and Docker Compose, only for the optional mesh run
+
+The GitHub repository is [Nkovaturient/agentrust-libp2p](https://github.com/Nkovaturient/agentrust-libp2p). After clone, the directory name is `agentrust-libp2p`. The npm package name inside the tree is `agentrustweave-libp2p`. Do not rename it.
+
+## Recording path (about 5–8 minutes)
+
+```bash
+git clone https://github.com/Nkovaturient/agentrust-libp2p
+cd agentrust-libp2p
+npm install
+npm run verify
+```
+
+`npm run verify` runs the unit tests, then one local experiment (`npm test` and `node packages/experiments/runner.js`). Expect 34 tests and five `PASS` lines (`01` through `05`).
+
+Open the committed evidence, not only the new timestamped file:
+
+- `results/experiment-run-canonical.json` — `mode`, `summary.allPassed`, scenario `id`s
+- Scenario `02-revocation-timing` — `metrics.propagationMs`
+- Scenario `01-delegation-chain` — `metrics.depths` entry for depth 8, field `verifyMs`
+
+Five-run medians (optional, longer):
+
+```bash
+npm run experiment:bench
+```
+
+That rewrites `results/bench-summary.json` and `results/bench/`. The paper cites the committed copies of those files.
+
+## Optional Docker path
+
+```bash
+docker compose -f docker/docker-compose.yml up --build --abort-on-container-exit --exit-code-from runner
+```
+
+The runner writes `results/experiment-run-<timestamp>.json` on the host (`mode` is `docker`). The committed Docker evidence is `results/experiment-run-canonical-docker.json`.
+
+On 2026-10-29 the local gate passed (`npm test`, one experiment run, and `npm run experiment:bench`, Node v24.10.0, 5/5). Docker Compose was not re-run that day: the Docker daemon was not running. The last successful Docker evidence remains the committed canonical Docker file (5/5, run `2026-10-26T14-20-08-270Z`).
+
+Testnet seeds in `docker/config/*.env` are public labels, not secrets. Regenerate them with `npm run docker:env`.
+
+## Evidence on GitHub
+
+- https://github.com/Nkovaturient/agentrust-libp2p/blob/main/results/experiment-run-canonical.json
+- https://github.com/Nkovaturient/agentrust-libp2p/blob/main/results/bench-summary.json
+- https://github.com/Nkovaturient/agentrust-libp2p/blob/main/results/experiment-run-canonical-docker.json
+- Paper: https://github.com/Nkovaturient/agentrust-libp2p/blob/main/paper/Agentrust-Libp2p.md
+
+Form copy for the same links: `docs/SUBMISSION_TRACK4.md`.

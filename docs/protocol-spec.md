@@ -75,6 +75,8 @@ A verifier checks:
 5. If `parentTokenId` is set, the parent token also passes all checks ✓ (recursive)
 6. `subject` matches the PeerID of the peer presenting the token ✓
 
+For an Ed25519 issuer, step 1 uses the public key embedded in the Peer ID (`peerIdFromString(issuer).publicKey` in `TrustManager._resolvePublicKey`). That resolves the key without a directory. It does not decide that this Peer ID is an allowed root issuer. v0.1 has no root allowlist. `registerPeer` supplies a key only when the Peer ID does not embed one, and it does not override an embedded Ed25519 key.
+
 ---
 
 ## 3. Delegation Chain
@@ -139,11 +141,13 @@ Revocation events are broadcast via GossipSub on the topic:
 /agentrust/1.0.0/revocations
 ```
 
-Every node maintains a local **Revocation Registry** (in-memory map: `tokenId → RevocationEvent`). On receiving a revocation event, a node:
+Every node maintains one **Revocation Registry** (`tokenId → RevocationEvent`). With no store path the map is process memory, which is what scenarios 01–05 use. With `revocationStorePath`, `record` appends the signed event as one JSON line and a later process loads that file. The first `tokenId` wins. On receiving a revocation event, a node:
 
-1. Verifies the signature (signer must be the `issuer` of the original token)
+1. Verifies the signature (the `revokedBy` Peer ID’s embedded Ed25519 key, or a cached key when the Peer ID has none)
 2. Adds `tokenId` to its local registry
 3. Propagates via GossipSub (handled by GossipSub mesh automatically)
+
+GossipSub’s message cache (5 heartbeats, 120 second seen TTL in `@chainsafe/libp2p-gossipsub`) is not the partition heal. After a connection opens, `TrustManager.syncRevocations` republishes stored events on the same topic once the mesh is non-empty. A peer records a republished event only after the signature check. During a split, a node that has not received the event still accepts the token. “Consistent” means both registries contain the `tokenId` after that sync. This pass states no delivery-time bound.
 
 **Cascade revocation:** Revoking a token also implicitly invalidates all tokens whose `parentTokenId` chains back to it. Verifiers check the entire chain.
 
@@ -180,7 +184,7 @@ This prototype implements **cryptographic Sybil resistance** (forgery is impossi
 ## 7. Limitations and Non-Goals (Honest)
 
 - **No zero-knowledge proofs in this prototype.** ZK-based reputation (hiding the trust chain while proving membership) is a design goal described in the paper's Future Work section. It is not implemented.
-- **No persistent storage.** All trust state is in-memory. Crashes lose state.
+- **Persistence is opt-in.** Without `revocationStorePath`, a restart clears the revocation map. With that path, the JSONL log reloads. Scenarios 01–05 do not set the path. Partition heal is specified above and checked by a loopback Jest test; it is not a §6 measurement.
 - **No cross-chain or cross-protocol interoperability.** Tokens are AgentTrust-specific.
 - **Max 8-hop chains.** Deeper chains are rejected to bound verification cost.
 - **No token rotation protocol.** Expiry is enforced but rotation is manual.

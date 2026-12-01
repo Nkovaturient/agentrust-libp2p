@@ -63,8 +63,8 @@ libp2p answers **“who is this peer?”** (authenticated Peer ID + encrypted ch
 
 - **Capabilities** — signed, scoped permissions bound to Peer IDs  
 - **Delegated trust** — linked tokens so permission can flow A → B → … → C  
-- **Verifiable authorization** — any peer with issuer public keys can verify a chain **without calling the root issuer**  
-- **Revocation** — issuer-signed revoke events on **GossipSub**; verifiers keep a local registry  
+- **Verifiable authorization** — any peer can verify an Ed25519 chain from the public key embedded in each issuer Peer ID, **without calling the root issuer** and without a key directory. Which Peer ID may be a root is still an open policy.
+- **Revocation** — issuer-signed revoke events on **GossipSub**; verifiers keep one local registry. A JSONL path is optional. Scenarios 01–05 stay in memory.  
 
 We are **not** claiming a full “trust stack” yet. Reputation, privacy-preserving proofs, economic Sybil resistance, and key rotation are **named, scoped-out follow-ons** (paper §7, threat model §4–5).
 
@@ -85,8 +85,8 @@ We are **not** claiming a full “trust stack” yet. Reputation, privacy-preser
 |---------------|------------------|------------------------------|
 | Capabilities | `capability.js`, `TrustManager` | Structured metrics per scenario |
 | Delegated trust | `delegation.js`, scenario 01/04 | Depths **1–8** accepted, **depth 9 rejected**, per-depth verify timings; spliced/tampered chains rejected |
-| Verifiable authorization | Chain verify, no issuer dial at verify time | `verifierConnectedToIssuer` is `false` before and after the sweep (scenario 01) |
-| Revocation | `revocation.js` + GossipSub topic | Pre/post accept/reject; **propagationMs** (local + Docker mesh); concurrent revoke (scenario 05) |
+| Verifiable authorization | Chain verify, no issuer dial at verify time. Ed25519 issuer key comes from the Peer ID | `verifierConnectedToIssuer` is `false` before and after the sweep (scenario 01). Root allowlist is not measured |
+| Revocation | `revocation.js` + GossipSub topic. Optional JSONL log and `syncRevocations` after a split | Pre/post accept/reject; **propagationMs** (local + Docker mesh); concurrent revoke (scenario 05). Partition heal is a loopback Jest test, not a §6 row |
 | Sybil resistance | Crypto only (`sybil.js`, scenario 03) | Forgery / theft / non-delegatable extension — **not** unlimited fresh Peer IDs |
 | Reputation | Not implemented | Design pointer only (§7; optional gossip topic reserved) |
 | Identity continuity | Not implemented | Key rotation breaks old tokens — documented limitation |
@@ -168,10 +168,10 @@ Not new cryptography — **integration**: same keys as Peer ID, revocation on **
 Smallest way to run **separate libp2p processes** and still drive scenarios reproducibly. HTTP is **lab remote control**; trust bytes are signed tokens + gossip revocations. Documented as non-production API.
 
 **What’s implemented?**  
-Trust package, shared experiment harness (`packages/experiments/lib/*`), five scenarios with structured metrics (depth 1–8 + depth 9 rejection, revocation timing, forgery/theft/extension attacks, chain-integrity negatives, concurrent revocation), `AGENTRUST_MODE=local|docker`, a Docker mesh with deterministic testnet identities, 27 unit tests, and a 5-run benchmark feeding paper §6.
+Trust package, shared experiment harness (`packages/experiments/lib/*`), five scenarios with structured metrics (depth 1–8 + depth 9 rejection, revocation timing, forgery/theft/extension attacks, chain-integrity negatives, concurrent revocation), `AGENTRUST_MODE=local|docker`, a Docker mesh with deterministic testnet identities, 34 unit tests, and a 5-run benchmark feeding paper §6.
 
 **What must still be researched / proved (not in current plan scope)?**  
-Persistent revocation store; eclipse/partition on revoke topic; issuance policy under Sybil flood; peer scoring tied to capabilities; ZK “valid chain + not revoked” without revealing intermediates; key rotation / identity continuity ([open in libp2p community](https://discuss.libp2p.io/)).
+Which root Peer ID a verifier should trust; issuance policy under a Sybil flood (scenario 06, not implemented); eclipse and WAN partition (loopback split/heal reloads a JSONL log and republishes on GossipSub, and is not a measured scenario); peer scoring tied to capabilities; ZK “valid chain + not revoked” without revealing intermediates; key rotation / identity continuity ([open in libp2p community](https://discuss.libp2p.io/)).
 
 ---
 
@@ -181,7 +181,7 @@ Persistent revocation store; eclipse/partition on revoke topic; issuance policy 
 |-----------|--------|
 | Protocol spec (draft) | ✅ Living doc |
 | Core `TrustManager` + GossipSub revoke | ✅ In repo |
-| Unit tests | ✅ Capability + delegation (27 tests) |
+| Unit tests | ✅ Capability, delegation, Peer ID keys, revocation log, loopback partition (34 tests) |
 | Experiments + JSON metrics | ✅ Five scenarios, local + docker modes |
 | Docker distributed mesh + runner | ✅ `docker compose up` runs the suite end to end |
 | Paper | ✍️ Draft — §6 reports measured results from the committed run files |

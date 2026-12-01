@@ -11,19 +11,50 @@
  * Spec: docs/PROTOCOL_SPEC.md §4
  */
 
+import { appendFileSync, existsSync, mkdirSync, readFileSync } from 'fs'
+import { dirname } from 'path'
 import { canonicalize } from './capability.js'
 
 export const REVOCATION_TOPIC = '/agentrust/1.0.0/revocations'
 
+function loadStoredEvents (storePath) {
+  const store = new Map()
+  if (!storePath || !existsSync(storePath)) return store
+
+  const text = readFileSync(storePath, 'utf8')
+  for (const line of text.split('\n')) {
+    const trimmed = line.trim()
+    if (!trimmed) continue
+    try {
+      const event = JSON.parse(trimmed)
+      if (event && typeof event.tokenId === 'string' && !store.has(event.tokenId)) {
+        store.set(event.tokenId, event)
+      }
+    } catch {
+      // Leave a corrupt line in the file and skip it. Revocation is append-only.
+    }
+  }
+  return store
+}
+
+function persistEvent (storePath, event) {
+  mkdirSync(dirname(storePath), { recursive: true })
+  appendFileSync(storePath, `${JSON.stringify(event)}\n`)
+}
+
 // ── Revocation Registry ───────────────────────────────────────────────────
 
 /**
- * Create a new in-memory Revocation Registry.
- * Returns a plain object with the registry API.
+ * Create the revocation registry.
+ * Without storePath the map lives in process memory.
+ * With storePath, record() appends one JSON object per line and the next
+ * registry on that path loads those events. First tokenId wins.
+ *
+ * @param {object} [opts]
+ * @param {string} [opts.storePath] — JSONL file of signed RevocationEvents
  */
-export function createRevocationRegistry () {
-  // Map: tokenId → RevocationEvent
-  const store = new Map()
+export function createRevocationRegistry ({ storePath } = {}) {
+  const store = loadStoredEvents(storePath)
 
   return {
     /**
@@ -50,7 +81,9 @@ export function createRevocationRegistry () {
      * @returns {boolean} — true if newly added, false if already known
      */
     record (event) {
+      if (!event || typeof event.tokenId !== 'string') return false
       if (store.has(event.tokenId)) return false
+      if (storePath) persistEvent(storePath, event)
       store.set(event.tokenId, event)
       return true
     },
@@ -61,6 +94,14 @@ export function createRevocationRegistry () {
      */
     allRevokedIds () {
       return [...store.keys()]
+    },
+
+    /**
+     * Stored events in insertion order, for republish after a partition heals.
+     * @returns {object[]}
+     */
+    allEvents () {
+      return [...store.values()]
     },
 
     /**
@@ -140,6 +181,24 @@ export async function verifyRevocationEvent (event, getPublicKey) {
 export async function broadcastRevocation (libp2p, event) {
   const encoded = new TextEncoder().encode(JSON.stringify(event))
   await libp2p.services.pubsub.publish(REVOCATION_TOPIC, encoded)
+}
+
+/**
+ * Republish every stored revocation on the same topic.
+ * Peers record an event only after verifyRevocationEvent accepts it.
+ * GossipSub's message cache is not this sync: a restarted process loads the
+ * JSONL file and calls this once the mesh is non-empty.
+ *
+ * @param {object} libp2p
+ * @param {object} registry
+ * @returns {number} events published
+ */
+export async function republishRevocations (libp2p, registry) {
+  const events = registry.allEvents()
+  for (const event of events) {
+    await broadcastRevocation(libp2p, event)
+  }
+  return events.length
 }
 
 /**

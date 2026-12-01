@@ -23,13 +23,32 @@ import {
   } from './capability.js'
   
   import { verifyChain, extendChain, summariseChain } from './delegation.js'
-  
+  import { peerIdFromString } from '@libp2p/peer-id'
   import {
     createRevocationRegistry,
     createRevocationEvent,
     broadcastRevocation,
-    subscribeToRevocations
+    republishRevocations,
+    subscribeToRevocations,
+    REVOCATION_TOPIC
   } from './revocation.js'
+
+  const REVOCATION_SYNC_DELAYS_MS = [0, 500, 1500, 3000]
+
+  /**
+   * Ed25519 and secp256k1 Peer IDs embed the public key (identity multihash).
+   * RSA Peer IDs do not. Returns null when the string is not a Peer ID or
+   * the key is not embedded.
+   * @param {string} peerId
+   */
+  export function publicKeyFromPeerId (peerId) {
+    try {
+      const id = peerIdFromString(peerId)
+      return id.publicKey ?? null
+    } catch {
+      return null
+    }
+  }
   
   export class TrustManager {
     /**
@@ -37,15 +56,16 @@ import {
      * @param {string}     opts.peerId      — string PeerID of this node
      * @param {PrivateKey} opts.privateKey  — Ed25519 private key of this node
      * @param {object}     opts.libp2p     — libp2p node instance
+     * @param {string}     [opts.revocationStorePath] — JSONL revocation log
      */
-    constructor ({ peerId, privateKey, libp2p }) {
+    constructor ({ peerId, privateKey, libp2p, revocationStorePath }) {
       this.peerId     = peerId
       this.privateKey = privateKey
       this.libp2p     = libp2p
-      this.registry   = createRevocationRegistry()
+      this.registry   = createRevocationRegistry({ storePath: revocationStorePath })
   
-      // Peer public key cache: peerId (string) → PublicKey
-      // Populated as peers connect or send tokens.
+      // Fallback only when the Peer ID does not embed a public key.
+      // An embedded Ed25519 key is not overridden from this map.
       this._publicKeys = new Map()
     }
   
@@ -64,12 +84,36 @@ import {
         }
       )
       console.log(`[TrustManager:${this._shortId()}] Started. Subscribed to revocations.`)
+      this.libp2p.addEventListener('connection:open', () => {
+        this._scheduleRevocationSync()
+      })
+    }
+
+    _scheduleRevocationSync () {
+      for (const delayMs of REVOCATION_SYNC_DELAYS_MS) {
+        const timer = setTimeout(() => {
+          this.syncRevocations().catch(() => {})
+        }, delayMs)
+        timer.unref?.()
+      }
+    }
+
+    /**
+     * Republish stored revocations once the revocation mesh has a peer.
+     * No-op when the mesh is empty. Does not measure propagation time.
+     * @returns {Promise<number>}
+     */
+    async syncRevocations () {
+      const pubsub = this.libp2p?.services?.pubsub
+      if (!pubsub || pubsub.getMeshPeers(REVOCATION_TOPIC).length === 0) return 0
+      return republishRevocations(this.libp2p, this.registry)
     }
   
     // ── Public Key Resolution ──────────────────────────────────────────────
   
     /**
-     * Register a peer's public key (called when a peer connects or sends a token).
+     * Cache a public key for a Peer ID that does not embed one.
+     * Ed25519 verification uses the key inside the Peer ID, not this cache.
      * @param {string}    peerId
      * @param {PublicKey} publicKey
      */
@@ -78,6 +122,8 @@ import {
     }
   
     async _resolvePublicKey (peerId) {
+      const embedded = publicKeyFromPeerId(peerId)
+      if (embedded) return embedded
       return this._publicKeys.get(peerId) ?? null
     }
   
