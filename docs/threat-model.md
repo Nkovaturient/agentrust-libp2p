@@ -7,7 +7,7 @@
 
 We **prove:** signed capabilities, delegation chains (≤ 8), offline verification, gossip-backed revocation, and **cryptographic** forgery rejection.
 
-We **do not prove (yet):** economic Sybil resistance, which root issuer a verifier should trust, global reputation, privacy-preserving verification, key rotation, or revocation under eclipse or WAN partition. A loopback split/heal test reloads a JSONL log and republishes on GossipSub. It is not a measured scenario.
+We **do not prove (yet):** economic Sybil resistance (beyond the measured in-process issue limit), which root issuer a verifier should trust, global reputation, privacy-preserving verification, key rotation, or revocation under eclipse or WAN partition. A loopback split/heal test reloads a JSONL log and republishes on GossipSub. It is not a measured scenario. Tracker: `docs/STATUS.md`.
 
 ---
 
@@ -66,11 +66,11 @@ We assume the adversary **cannot**:
 
 ## 4. Limitations Acknowledged
 
-1. **Economic Sybil resistance** (staking, PoW) is not implemented. An attacker can generate unlimited PeerIDs, each with a valid keypair, and request legitimate capabilities.
+1. **Economic Sybil resistance** (staking, PoW) is not implemented. An opt-in issuer-local `issue()` rate limit (`AGENTRUST_ISSUE_LIMIT` / `AGENTRUST_ISSUE_WINDOW_MS`) is a measured negative test of in-process policy only (`scenario-06-issuance-flood`, paper §6.6). An attacker can still generate unlimited PeerIDs and request legitimate capabilities when the limit is off.
 
 2. **Revocation propagation delay** means there is a window between revocation issuance and universal propagation during which a revoked token may be accepted.
 
-3. **No ZK privacy.** A verifier sees the full delegation chain: depth *d* shows the root issuer plus *d* subject PeerIDs when parties are distinct (analytic; scenario 01 records `chainLength`). Privacy-preserving verification is future work. An issuance-rate-limit design for economic Sybil tests is in `docs/SCENARIO-06-DESIGN.md` and is not implemented.
+3. **No ZK privacy.** A verifier sees the full delegation chain: depth *d* shows the root issuer plus *d* subject PeerIDs when parties are distinct (analytic; scenario 01 records `chainLength`). Privacy-preserving verification is future work. The issuance-rate-limit slice is in `docs/SCENARIO-06-DESIGN.md` / paper §6.6; it is not economic Sybil resistance.
 
 4. **Revocation state.** Scenarios 01–05 keep the registry in process memory, so a restart clears it. A node that sets `revocationStorePath` reloads an append-only JSONL log. That log is local state the node already accepted. Other peers still check the signature before recording a republished event. A split longer than GossipSub’s message cache is healed by `syncRevocations` on the same topic, not by the cache. The loopback Jest test checks that path. It does not measure eclipse or WAN delay.
 

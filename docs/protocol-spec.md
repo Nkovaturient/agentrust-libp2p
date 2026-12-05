@@ -14,6 +14,7 @@
 | Verifiable authorization | §2.3, §3.3 | Verify without issuer network contact |
 | Revocation | §4 | 02, 05 (+ Docker gossip path) |
 | Crypto Sybil (forgery) | §5 | 03 |
+| Issuer-local issue rate limit | Outside protocol (env on `issue`) | 06 (local); not economic Sybil |
 | Reputation | Topic reserved §6 | **Not in v0.1** |
 | Identity continuity | — | **Not in v0.1** (key rotation breaks tokens) |
 | Privacy / ZK | §7 | **Not in v0.1** |

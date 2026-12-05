@@ -21,7 +21,7 @@ Existing libp2p infrastructure provides strong *identity* (via Ed25519 PeerIDs a
 
 - I present **AgentTrust**, a lightweight trust layer for libp2p that introduces signed capability tokens, transitive delegation chains, gossip-propagated revocation, and cryptographic Sybil resistance — all built exclusively on primitives already present in the js-libp2p stack. 
 
-  - We describe the protocol design, implement a proof-of-concept in JavaScript on Node.js, and evaluate it across five experiment scenarios on a five-node local mesh and a five-container Docker Compose testnet. 
+  - We describe the protocol design, implement a proof-of-concept in JavaScript on Node.js, and evaluate it across six local experiment scenarios on a five-node mesh (Docker Compose still runs the original five). 
   - In my measurements, delegation chains of depth 1 to 8 verify at roughly 0.05 ms per token while the verifier holds no connection to the issuer, and depth 9 is rejected; revocations reach a verifier in a few milliseconds on a single host; and the three forgery, chain-theft, and non-delegatable-extension attempts we ran were all rejected. 
   - The experiments also exposed a missing parent-link check in chain verification, which is now fixed. 
   - We identify economic Sybil resistance, reputation, identity continuity, and zero-knowledge reputation as open problems aligned with libp2p’s own security guidance (authorization and Sybil mitigations live above the transport layer [libp2pSec]). 
@@ -171,7 +171,7 @@ Each libp2p node instantiates a single `TrustManager`, which wraps:
 | `TrustManager.js` | ✅ Complete | Unified facade |
 | `createNode.js` | ✅ Complete | libp2p node factory |
 | Experiment runner | ✅ Complete | 5 scenarios, structured JSON metrics, `local` and `docker` modes |
-| Docker Compose testnet | ✅ Complete | `docker compose up` builds the image, forms the mesh, runs 5/5 scenarios, writes results to the host |
+| Docker Compose testnet | ✅ Complete | `docker compose up` builds the image, forms the mesh, runs 5/5 scenarios (01–05), writes results to the host |
 | Unit tests | ✅ Complete | 34 tests: capability, delegation, embedded Peer ID keys, JSONL revocation log, loopback partition heal |
 | ZK reputation | 📄 Design only | See §7 — not implemented |
 
@@ -203,7 +203,7 @@ npm run experiment:bench    # 5 runs, writes results/bench-summary.json
 
 ## 6. Experiments and Evaluation
 
-> **Note:** Every number in this section is **[MEASURED]** and comes from a committed results file: `results/experiment-run-canonical.json` (local mesh, run `2026-10-29T20-27-16-041Z`, Node v24.10.0), `results/bench-summary.json` (median, with min–max, over 5 consecutive local runs; raw files in `results/bench/`), and `results/experiment-run-canonical-docker.json` (Docker testnet, run `2026-10-26T14-20-08-270Z`, Node v22.23.4). Statements that no run backs are labelled **[NOT MEASURED]**.
+> **Note:** Every number in this section is **[MEASURED]** and comes from a committed results file: `results/experiment-run-canonical.json` (scenarios 01–05: local mesh, run `2026-10-29T20-27-16-041Z`, Node v24.10.0; scenario 06 appended from local run `2026-12-04T20-14-33-766Z`, same Node), `results/bench-summary.json` (median, with min–max, over 5 consecutive local runs; raw files in `results/bench/`), and `results/experiment-run-canonical-docker.json` (Docker testnet, run `2026-10-26T14-20-08-270Z`, Node v22.23.4; scenarios 01–05 only). Statements that no run backs are labelled **[NOT MEASURED]**.
 
 **Method.** Five agents (bootstrap, issuer, delegatee, verifier, attacker) connect to the bootstrap node in a star topology. A scenario starts only after the revocation topic mesh has formed (the bootstrap node sees four connected peers, four subscribers and four mesh peers). In *local* mode the five libp2p nodes run in one OS process on 127.0.0.1. In *Docker* mode they run in five containers on one bridge network, and the runner drives them through an HTTP control API used only for orchestration; tokens and revocations still travel as signed tokens and GossipSub messages. Times come from `performance.now()`.
 
@@ -298,6 +298,16 @@ The canonical local run (1.78 ms) sits inside the five-run range (1.59–3.08 ms
 - Revocation timings have a 2 ms polling resolution, and Docker timings include HTTP orchestration overhead.
 - Scenarios 04 and 05 run in the same mesh as the earlier scenarios and use fresh token identifiers rather than a fresh mesh per scenario.
 
+### 6.6 Scenario 06 — Issuance Flood (Issuer-Local Rate Limit)
+
+**Setup:** After scenarios 01–05, the local runner enables `AGENTRUST_ISSUE_LIMIT=10` and `AGENTRUST_ISSUE_WINDOW_MS=60000` on the issuer process. The issuer issues to ten fresh ephemeral PeerID subjects, then attempts an eleventh. The limit is off by default so earlier scenarios stay unlimited. Docker does not run this scenario in the current harness (the issuer container cannot toggle the env mid-suite over HTTP).
+
+**Success criterion:** `accepted === 10`, `rejected === 1`, and `rejectedReason` is exactly `issuance limit exceeded`. The rejected `issue()` throws before a token is signed. The scenario reason states that the counter lives in the issuer process and a restart clears it.
+
+**Result [MEASURED]:** All criteria held (`limit: 10`, `accepted: 10`, `rejected: 1`, `rejectedReason: "issuance limit exceeded"` in `results/experiment-run-canonical.json`, source run `2026-12-04T20-14-33-766Z`).
+
+**Honest reading.** This is a negative test of an in-process issuance policy. It is not economic Sybil resistance: there is no stake, proof-of-work, or web of trust, and a restarted issuer starts with an empty counter.
+
 
 ## 7. Limitations and Future Work
 
@@ -308,12 +318,14 @@ The canonical local run (1.78 ms) sits inside the five-run range (1.59–3.08 ms
 - **Single host only.** Experiments run either as five in-process nodes or as five containers on one Docker bridge network. Behaviour at scale (hundreds of nodes, realistic WAN latency) is not measured.
 - **Max 8-hop chains.** This bounds verification cost but may be insufficient for deep organisational hierarchies.
 
-### 7.2 Economic Sybil Resistance (Not Implemented)
+### 7.2 Economic Sybil Resistance
 
-AgentTrust provides cryptographic Sybil resistance (you cannot forge tokens for keys you don't hold) but not economic Sybil resistance (an adversary can generate unlimited fresh keypairs and request legitimate capabilities from cooperative issuers). Addressing this requires either:
+AgentTrust provides cryptographic Sybil resistance (you cannot forge tokens for keys you don't hold) but not economic Sybil resistance (an adversary can generate unlimited fresh keypairs and request legitimate capabilities from cooperative issuers when issuance policy is off). Addressing economic cost requires either:
 - **Staking / proof-of-work** at capability request time
 - **Web of trust / transitive reputation** (peers only issue to nodes already trusted by other nodes they trust)
-- **Rate limiting** at the issuer (outside the protocol). `docs/SCENARIO-06-DESIGN.md` specifies the pass rule (`accepted === limit`, one rejection, `rejectedReason` `issuance limit exceeded`). That scenario is not implemented and is not **[MEASURED]**.
+- **Rate limiting** at the issuer (outside the protocol)
+
+**Minimal policy [MEASURED in §6.6].** Opt-in `AGENTRUST_ISSUE_LIMIT` / `AGENTRUST_ISSUE_WINDOW_MS` in `TrustManager.issue` rejects over-limit calls with `issuance limit exceeded` before signing. Scenario 06 records that negative test. It is a process-local counter, not economic security, and a restart clears it.
 
 ### 7.3 Chain disclosure and zero-knowledge reputation
 
@@ -345,7 +357,7 @@ AgentTrust advances the libp2p ecosystem in the following ways:
 
 - I presented **AgentTrust, a lightweight trust protocol for libp2p** that enables autonomous nodes to issue, delegate, verify, and revoke capability tokens without any central authority. 
 
-- The protocol is implemented as a proof-of-concept in JavaScript on Node.js, reproduced in a five-node Docker Compose testnet, and evaluated across five experiment scenarios covering delegation depth, revocation propagation, forgery and theft attempts, chain integrity, and concurrent revocation. All measured claims in this paper trace to committed result files; everything else is labelled not measured or proposed.
+- The protocol is implemented as a proof-of-concept in JavaScript on Node.js, reproduced in a five-node Docker Compose testnet, and evaluated across six local experiment scenarios covering delegation depth, revocation propagation, forgery and theft attempts, chain integrity, concurrent revocation, and an issuer-local issuance-rate limit. All measured claims in this paper trace to committed result files; everything else is labelled not measured or proposed.
 - I believe **AgentTrust provides a practical, near-term foundation for Trust-as-infrastructure in the libp2p ecosystem, and a concrete starting point for the deeper open problems of ZK reputation and economic Sybil resistance.**
 
 <div align="center">

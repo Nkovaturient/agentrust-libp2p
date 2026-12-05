@@ -26,9 +26,14 @@ run('node', ['packages/experiments/runner.js'])
 
 const canonicalPath = resolve(root, 'results/experiment-run-canonical.json')
 const canonical = JSON.parse(readFileSync(canonicalPath, 'utf8'))
-if (canonical.summary?.allPassed !== true || canonical.scenarios?.length !== 5) {
-  console.error('[verify] results/experiment-run-canonical.json is missing a 5/5 pass')
+const ids = (canonical.scenarios ?? []).map(s => s.id)
+if (
+  canonical.summary?.allPassed !== true
+  || canonical.scenarios?.length !== 6
+  || !ids.includes('06-issuance-flood')
+) {
+  console.error('[verify] results/experiment-run-canonical.json is missing a 6/6 pass including 06-issuance-flood')
   process.exit(1)
 }
 
-console.log(`[verify] canonical ${canonical.runId} allPassed=true (${canonical.mode})`)
+console.log(`[verify] canonical ${canonical.runId} allPassed=true (${canonical.mode}, ${canonical.scenarios.length} scenarios)`)

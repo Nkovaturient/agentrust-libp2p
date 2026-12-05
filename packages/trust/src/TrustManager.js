@@ -34,6 +34,7 @@ import {
   } from './revocation.js'
 
   const REVOCATION_SYNC_DELAYS_MS = [0, 500, 1500, 3000]
+  const DEFAULT_ISSUE_WINDOW_MS = 60_000
 
   /**
    * Ed25519 and secp256k1 Peer IDs embed the public key (identity multihash).
@@ -48,6 +49,24 @@ import {
     } catch {
       return null
     }
+  }
+
+  /**
+   * Opt-in issuer-local issue rate limit from env.
+   * Unset / empty / non-positive AGENTRUST_ISSUE_LIMIT means unlimited.
+   * @returns {{ limit: number, windowMs: number } | null}
+   */
+  function readIssueLimitConfig () {
+    const raw = process.env.AGENTRUST_ISSUE_LIMIT
+    if (raw === undefined || raw === '') return null
+    const limit = Number(raw)
+    if (!Number.isFinite(limit) || limit <= 0) return null
+    const windowRaw = process.env.AGENTRUST_ISSUE_WINDOW_MS
+    const windowMs = windowRaw === undefined || windowRaw === ''
+      ? DEFAULT_ISSUE_WINDOW_MS
+      : Number(windowRaw)
+    if (!Number.isFinite(windowMs) || windowMs <= 0) return null
+    return { limit, windowMs }
   }
   
   export class TrustManager {
@@ -67,6 +86,8 @@ import {
       // Fallback only when the Peer ID does not embed a public key.
       // An embedded Ed25519 key is not overridden from this map.
       this._publicKeys = new Map()
+      // Timestamps of successful issue() calls in this process (sliding window).
+      this._issueTimes = []
     }
   
     // ── Lifecycle ──────────────────────────────────────────────────────────
@@ -131,10 +152,22 @@ import {
   
     /**
      * Issue a root capability token to a subject peer.
+     * When AGENTRUST_ISSUE_LIMIT is set, successful issues in a sliding
+     * window (AGENTRUST_ISSUE_WINDOW_MS, default 60000) are capped. Over
+     * the limit throws before a token is signed. Default is unlimited.
      * @param {object} opts — see issueCapability() in capability.js
      * @returns {object[]}  — a chain containing just this root token
      */
     async issue ({ subjectPeerId, action, scope, delegatable, ttlSeconds }) {
+      const config = readIssueLimitConfig()
+      if (config) {
+        const now = Date.now()
+        this._issueTimes = this._issueTimes.filter(t => now - t < config.windowMs)
+        if (this._issueTimes.length >= config.limit) {
+          throw new Error('issuance limit exceeded')
+        }
+      }
+
       const token = await issueCapability({
         issuerPeerId: this.peerId,
         issuerKey:    this.privateKey,
@@ -144,6 +177,7 @@ import {
         delegatable,
         ttlSeconds
       })
+      if (config) this._issueTimes.push(Date.now())
       console.log(`[TrustManager:${this._shortId()}] Issued token ${token.tokenId.slice(0, 8)}… → ${subjectPeerId.slice(0, 12)}… (${action})`)
       return [token] // returns as a chain (root-only)
     }

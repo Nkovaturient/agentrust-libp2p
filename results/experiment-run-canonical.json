@@ -318,11 +318,26 @@
         ],
         "allRevokedMs": 1.777
       }
+    },
+    {
+      "id": "06-issuance-flood",
+      "result": {
+        "passed": true,
+        "reason": "issuer accepted exactly the limit then rejected one more with issuance limit exceeded; counter lives in the issuer process and a restart clears it"
+      },
+      "metrics": {
+        "limit": 10,
+        "accepted": 10,
+        "rejected": 1,
+        "rejectedReason": "issuance limit exceeded"
+      },
+      "measuredFromRunId": "2026-12-04T20-14-33-766Z",
+      "measuredNodeVersion": "v24.10.0"
     }
   ],
   "summary": {
-    "total": 5,
-    "passed": 5,
+    "total": 6,
+    "passed": 6,
     "failed": 0,
     "allPassed": true,
     "finishedAt": "2026-10-29T20:27:16.228Z"

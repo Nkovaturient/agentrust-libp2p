@@ -1,7 +1,7 @@
 {
-  "runId": "2026-10-29T20-27-17-794Z",
+  "runId": "2026-12-05T15-01-04-286Z",
   "mode": "local",
-  "startedAt": "2026-10-29T20:27:17.952Z",
+  "startedAt": "2026-12-05T15:01:04.445Z",
   "environment": {
     "nodeVersion": "v24.10.0",
     "meshNodes": 5
@@ -24,15 +24,15 @@
             "reason": "ok",
             "verifyMs": {
               "samples": [
-                0.239,
-                0.085,
-                0.08,
-                0.08,
-                0.081
+                0.301,
+                0.11,
+                0.101,
+                0.101,
+                0.095
               ],
-              "median": 0.081,
-              "min": 0.08,
-              "max": 0.239
+              "median": 0.101,
+              "min": 0.095,
+              "max": 0.301
             }
           },
           {
@@ -42,15 +42,15 @@
             "reason": "ok",
             "verifyMs": {
               "samples": [
-                0.146,
-                0.133,
-                0.136,
-                0.129,
-                0.129
+                0.197,
+                0.169,
+                0.169,
+                0.166,
+                0.171
               ],
-              "median": 0.133,
-              "min": 0.129,
-              "max": 0.146
+              "median": 0.169,
+              "min": 0.166,
+              "max": 0.197
             }
           },
           {
@@ -60,15 +60,15 @@
             "reason": "ok",
             "verifyMs": {
               "samples": [
-                0.198,
-                0.179,
-                0.178,
-                0.179,
-                0.295
+                0.255,
+                0.241,
+                0.236,
+                0.236,
+                0.232
               ],
-              "median": 0.179,
-              "min": 0.178,
-              "max": 0.295
+              "median": 0.236,
+              "min": 0.232,
+              "max": 0.255
             }
           },
           {
@@ -78,15 +78,15 @@
             "reason": "ok",
             "verifyMs": {
               "samples": [
-                0.272,
-                0.245,
-                0.238,
-                0.242,
-                0.232
+                0.321,
+                0.326,
+                0.287,
+                0.28,
+                0.279
               ],
-              "median": 0.242,
-              "min": 0.232,
-              "max": 0.272
+              "median": 0.287,
+              "min": 0.279,
+              "max": 0.326
             }
           },
           {
@@ -96,15 +96,15 @@
             "reason": "ok",
             "verifyMs": {
               "samples": [
-                0.302,
-                0.289,
-                0.289,
-                0.289,
-                0.317
+                0.36,
+                0.355,
+                0.343,
+                0.349,
+                0.342
               ],
-              "median": 0.289,
-              "min": 0.289,
-              "max": 0.317
+              "median": 0.349,
+              "min": 0.342,
+              "max": 0.36
             }
           },
           {
@@ -114,15 +114,15 @@
             "reason": "ok",
             "verifyMs": {
               "samples": [
-                0.333,
-                0.33,
-                0.323,
-                0.334,
-                0.319
+                0.393,
+                0.38,
+                0.389,
+                0.389,
+                0.38
               ],
-              "median": 0.33,
-              "min": 0.319,
-              "max": 0.334
+              "median": 0.389,
+              "min": 0.38,
+              "max": 0.393
             }
           },
           {
@@ -132,15 +132,15 @@
             "reason": "ok",
             "verifyMs": {
               "samples": [
-                0.385,
-                0.376,
-                0.376,
-                0.373,
-                0.375
+                0.458,
+                0.446,
+                0.445,
+                0.453,
+                0.438
               ],
-              "median": 0.376,
-              "min": 0.373,
-              "max": 0.385
+              "median": 0.446,
+              "min": 0.438,
+              "max": 0.458
             }
           },
           {
@@ -150,15 +150,15 @@
             "reason": "ok",
             "verifyMs": {
               "samples": [
-                0.439,
-                0.434,
-                0.428,
-                0.416,
-                0.407
+                0.501,
+                0.497,
+                0.49,
+                0.466,
+                0.469
               ],
-              "median": 0.428,
-              "min": 0.407,
-              "max": 0.439
+              "median": 0.49,
+              "min": 0.466,
+              "max": 0.501
             }
           },
           {
@@ -196,36 +196,36 @@
         "timeoutMs": 2000,
         "rounds": [
           {
-            "tokenId": "1dfe5cbe-6935-40ae-b042-2f43331f1657",
+            "tokenId": "bcd1e0b8-e270-433c-b65f-2d7c9d477b6c",
             "beforeValid": true,
-            "propagationMs": 2.428,
+            "propagationMs": 2.388,
             "afterValid": false,
-            "afterReason": "Token at index 0: Token 1dfe5cbe-6935-40ae-b042-2f43331f1657 has been revoked"
+            "afterReason": "Token at index 0: Token bcd1e0b8-e270-433c-b65f-2d7c9d477b6c has been revoked"
           },
           {
-            "tokenId": "39e20e96-5910-4825-8edf-cc9f8ec350fb",
+            "tokenId": "328e95cb-c4a3-4d40-a4b7-577686d25a89",
             "beforeValid": true,
-            "propagationMs": 2.328,
+            "propagationMs": 1.398,
             "afterValid": false,
-            "afterReason": "Token at index 0: Token 39e20e96-5910-4825-8edf-cc9f8ec350fb has been revoked"
+            "afterReason": "Token at index 0: Token 328e95cb-c4a3-4d40-a4b7-577686d25a89 has been revoked"
           },
           {
-            "tokenId": "1f1eeadb-9da8-44db-8599-ebd9659d645b",
+            "tokenId": "0ce19a30-87a0-4298-8c02-687a9a0f759d",
             "beforeValid": true,
-            "propagationMs": 1.297,
+            "propagationMs": 2.448,
             "afterValid": false,
-            "afterReason": "Token at index 0: Token 1f1eeadb-9da8-44db-8599-ebd9659d645b has been revoked"
+            "afterReason": "Token at index 0: Token 0ce19a30-87a0-4298-8c02-687a9a0f759d has been revoked"
           }
         ],
         "propagationMs": {
           "samples": [
-            2.428,
-            2.328,
-            1.297
+            2.388,
+            1.398,
+            2.448
           ],
-          "median": 2.328,
-          "min": 1.297,
-          "max": 2.428
+          "median": 2.388,
+          "min": 1.398,
+          "max": 2.448
         }
       }
     },
@@ -240,15 +240,15 @@
           "forgery": {
             "rejected": true,
             "probeReason": "Signature mismatch — key does not match claimed issuer",
-            "verifyReason": "Token at index 0: Invalid signature on token 7f8c3943-e20d-4de8-99ba-b2340d741409"
+            "verifyReason": "Token at index 0: Invalid signature on token 8767a99c-ccdc-4f04-a61b-916dcd2f94e0"
           },
           "theft": {
             "rejected": true,
-            "verifyReason": "Chain subject mismatch: expected 12D3KooWPG7YqFTmf5jH4bNK2qT1KnXZFdho65nUdqf4T29VzENc, got 12D3KooWND1v6BjhRiZ7veLpUS31ispG6DwtXZoNMeUSnmUP2SjS"
+            "verifyReason": "Chain subject mismatch: expected 12D3KooWHRVwYvjjFuqBKocPzwqCGDV8wLSk3twfmP77Me8eqsQZ, got 12D3KooWDbM6WNBjokBGyHKVL3EbLWwUTLEKLP3cJdrT87x29STz"
           },
           "nonDelegatableExtension": {
             "rejected": true,
-            "errorMessage": "Token 45182934-3932-4d64-bdab-f97d0220e224 is not delegatable"
+            "errorMessage": "Token 162b6e88-51a7-41e0-acbe-e41d3f822d7c is not delegatable"
           }
         },
         "legitimateControl": {
@@ -276,13 +276,13 @@
           {
             "name": "brokenLinkage",
             "valid": false,
-            "reason": "Chain break at index 1: expected issuer 12D3KooWMNn9r6arHi1AegJhkoa1hRyTN4zC8MTjo99b6HkfsRAT, got 12D3KooWHvmbnubDJMCSEV24vkyFvgUoKzuxp2d21tHCMrSWZp8j",
+            "reason": "Chain break at index 1: expected issuer 12D3KooWHLnj4DMniMguAbsTP27BKLZK6QW3NwyFmsgJ2SnwF8j3, got 12D3KooWMNq8vddSDSiAC6sDSzWKMTfCiE8T7jLNwzuTfemgNxhe",
             "rejectedAsExpected": true
           },
           {
             "name": "wrongParentTokenId",
             "valid": false,
-            "reason": "Chain break at index 1: expected parentTokenId 3bdc0318-1534-4b7f-8d52-2a77932c41c6, got 1a96ce65-5703-47cd-b4d1-d49c712981a4",
+            "reason": "Chain break at index 1: expected parentTokenId 41a88ad8-a24f-48db-aaac-9296e69cec81, got cbe374f7-becd-4c6b-a0cd-a0d01f5d5e07",
             "rejectedAsExpected": true
           },
           {
@@ -294,7 +294,7 @@
           {
             "name": "tamperedAction",
             "valid": false,
-            "reason": "Token at index 1: Invalid signature on token 818d943a-5ad7-4cd3-99c5-e6bc0850a22b",
+            "reason": "Token at index 1: Invalid signature on token 29f31ec0-034d-457d-ada9-3a5d6e31b29b",
             "rejectedAsExpected": true
           }
         ]
@@ -309,22 +309,35 @@
       "metrics": {
         "timeoutMs": 2000,
         "tokenIds": [
-          "17baaca2-7771-47cd-80d1-c948f57e29e1",
-          "f69fa743-9a50-4625-b299-ccd87f5cd6e6"
+          "55beca21-7500-4b7a-9513-8431ef842162",
+          "f95fe5d4-db68-455d-bb0a-13821dd28cbb"
         ],
         "perTokenMs": [
-          3.061,
-          3.08
+          2.131,
+          2.134
         ],
-        "allRevokedMs": 3.08
+        "allRevokedMs": 2.134
+      }
+    },
+    {
+      "id": "06-issuance-flood",
+      "result": {
+        "passed": true,
+        "reason": "issuer accepted exactly the limit then rejected one more with issuance limit exceeded; counter lives in the issuer process and a restart clears it"
+      },
+      "metrics": {
+        "limit": 10,
+        "accepted": 10,
+        "rejected": 1,
+        "rejectedReason": "issuance limit exceeded"
       }
     }
   ],
   "summary": {
-    "total": 5,
-    "passed": 5,
+    "total": 6,
+    "passed": 6,
     "failed": 0,
     "allPassed": true,
-    "finishedAt": "2026-10-29T20:27:17.980Z"
+    "finishedAt": "2026-12-05T15:01:04.475Z"
   }
 }

@@ -2,7 +2,9 @@
  * runner.js
  * AgentTrust — Experiment orchestrator.
  *
- * Runs all five scenarios against five agents and writes structured JSON to results/.
+ * Runs scenarios against five agents and writes structured JSON to results/.
+ * Local mode runs 01–06. Docker mode keeps 01–05 (issuer-process env cannot be
+ * toggled mid-suite over HTTP without a new control route).
  *
  * Modes (AGENTRUST_MODE):
  *   local   (default) five in-process libp2p nodes on 127.0.0.1
@@ -28,6 +30,7 @@ import { runScenario02 }            from './scenario-02-revocation-timing.js'
 import { runScenario03 }            from './scenario-03-sybil-probe.js'
 import { runScenario04 }            from './scenario-04-multihop-chain.js'
 import { runScenario05 }            from './scenario-05-concurrent-revocation.js'
+import { runScenario06 }            from './scenario-06-issuance-flood.js'
 
 const __dirname = dirname(fileURLToPath(import.meta.url))
 
@@ -70,6 +73,11 @@ async function main () {
     ['04: Chain Integrity',         () => runScenario04({ issuer, delegatee, verifier })],
     ['05: Concurrent Revocation',   () => runScenario05({ issuer, delegatee, verifier })]
   ]
+  // Scenario 06 enables AGENTRUST_ISSUE_LIMIT on the issuer process mid-suite.
+  // That only works in local mode; Docker issuer containers stay unlimited for 01–05.
+  if (mode === 'local') {
+    scenarios.push(['06: Issuance Flood', () => runScenario06({ issuer })])
+  }
 
   for (const [title, run] of scenarios) {
     console.log(`\n── Running Scenario ${title} ──`)

@@ -1,7 +1,7 @@
 {
-  "runId": "2026-10-29T20-27-17-134Z",
+  "runId": "2026-12-05T15-01-03-960Z",
   "mode": "local",
-  "startedAt": "2026-10-29T20:27:17.294Z",
+  "startedAt": "2026-12-05T15:01:04.117Z",
   "environment": {
     "nodeVersion": "v24.10.0",
     "meshNodes": 5
@@ -24,15 +24,15 @@
             "reason": "ok",
             "verifyMs": {
               "samples": [
-                0.23,
-                0.093,
-                0.084,
-                0.08,
-                0.079
+                0.275,
+                0.1,
+                0.092,
+                0.092,
+                0.086
               ],
-              "median": 0.084,
-              "min": 0.079,
-              "max": 0.23
+              "median": 0.092,
+              "min": 0.086,
+              "max": 0.275
             }
           },
           {
@@ -42,15 +42,15 @@
             "reason": "ok",
             "verifyMs": {
               "samples": [
-                0.159,
-                0.135,
-                0.138,
-                0.128,
-                0.128
+                0.182,
+                0.165,
+                0.167,
+                0.169,
+                0.162
               ],
-              "median": 0.135,
-              "min": 0.128,
-              "max": 0.159
+              "median": 0.167,
+              "min": 0.162,
+              "max": 0.182
             }
           },
           {
@@ -60,15 +60,15 @@
             "reason": "ok",
             "verifyMs": {
               "samples": [
-                0.189,
-                0.179,
-                0.184,
-                0.182,
-                0.176
+                0.25,
+                0.237,
+                0.229,
+                0.227,
+                0.227
               ],
-              "median": 0.182,
-              "min": 0.176,
-              "max": 0.189
+              "median": 0.229,
+              "min": 0.227,
+              "max": 0.25
             }
           },
           {
@@ -78,15 +78,15 @@
             "reason": "ok",
             "verifyMs": {
               "samples": [
-                0.252,
-                0.248,
-                0.236,
-                0.236,
-                0.226
+                0.313,
+                0.313,
+                0.285,
+                0.285,
+                0.282
               ],
-              "median": 0.236,
-              "min": 0.226,
-              "max": 0.252
+              "median": 0.285,
+              "min": 0.282,
+              "max": 0.313
             }
           },
           {
@@ -96,15 +96,15 @@
             "reason": "ok",
             "verifyMs": {
               "samples": [
-                0.289,
-                0.279,
-                0.276,
-                0.274,
-                0.289
+                0.354,
+                0.396,
+                0.342,
+                0.339,
+                0.346
               ],
-              "median": 0.279,
-              "min": 0.274,
-              "max": 0.289
+              "median": 0.346,
+              "min": 0.339,
+              "max": 0.396
             }
           },
           {
@@ -114,15 +114,15 @@
             "reason": "ok",
             "verifyMs": {
               "samples": [
-                0.334,
-                0.323,
-                0.32,
-                0.332,
-                0.322
+                0.395,
+                0.378,
+                0.384,
+                0.384,
+                0.379
               ],
-              "median": 0.323,
-              "min": 0.32,
-              "max": 0.334
+              "median": 0.384,
+              "min": 0.378,
+              "max": 0.395
             }
           },
           {
@@ -132,15 +132,15 @@
             "reason": "ok",
             "verifyMs": {
               "samples": [
-                0.395,
-                0.38,
-                0.379,
-                0.382,
-                0.368
+                0.456,
+                0.451,
+                0.446,
+                0.467,
+                0.444
               ],
-              "median": 0.38,
-              "min": 0.368,
-              "max": 0.395
+              "median": 0.451,
+              "min": 0.444,
+              "max": 0.467
             }
           },
           {
@@ -150,15 +150,15 @@
             "reason": "ok",
             "verifyMs": {
               "samples": [
-                0.532,
-                0.482,
-                0.416,
-                0.411,
-                0.405
+                0.508,
+                0.484,
+                0.481,
+                0.466,
+                0.468
               ],
-              "median": 0.416,
-              "min": 0.405,
-              "max": 0.532
+              "median": 0.481,
+              "min": 0.466,
+              "max": 0.508
             }
           },
           {
@@ -168,15 +168,15 @@
             "reason": "Chain depth 9 exceeds maximum 8",
             "verifyMs": {
               "samples": [
-                0.008,
-                0.005,
-                0.005,
+                0.006,
+                0.006,
+                0.004,
                 0.004,
                 0.004
               ],
-              "median": 0.005,
+              "median": 0.004,
               "min": 0.004,
-              "max": 0.008
+              "max": 0.006
             }
           }
         ],
@@ -196,36 +196,36 @@
         "timeoutMs": 2000,
         "rounds": [
           {
-            "tokenId": "becbf88b-b3e0-4cd0-9b04-1b39ba4b5720",
+            "tokenId": "5c80bb85-cd30-4ca5-a85b-8096a5993933",
             "beforeValid": true,
-            "propagationMs": 3.752,
+            "propagationMs": 2.053,
             "afterValid": false,
-            "afterReason": "Token at index 0: Token becbf88b-b3e0-4cd0-9b04-1b39ba4b5720 has been revoked"
+            "afterReason": "Token at index 0: Token 5c80bb85-cd30-4ca5-a85b-8096a5993933 has been revoked"
           },
           {
-            "tokenId": "4e037b8e-7307-415f-b7a3-0e649179f629",
+            "tokenId": "02010ce9-7689-47b9-8ad8-99e96f81de7e",
             "beforeValid": true,
-            "propagationMs": 2.253,
+            "propagationMs": 1.647,
             "afterValid": false,
-            "afterReason": "Token at index 0: Token 4e037b8e-7307-415f-b7a3-0e649179f629 has been revoked"
+            "afterReason": "Token at index 0: Token 02010ce9-7689-47b9-8ad8-99e96f81de7e has been revoked"
           },
           {
-            "tokenId": "77992449-cecc-447f-a862-c85057ae5fbd",
+            "tokenId": "89a430d1-a232-430d-829a-113fc5e91a8b",
             "beforeValid": true,
-            "propagationMs": 2.212,
+            "propagationMs": 2.425,
             "afterValid": false,
-            "afterReason": "Token at index 0: Token 77992449-cecc-447f-a862-c85057ae5fbd has been revoked"
+            "afterReason": "Token at index 0: Token 89a430d1-a232-430d-829a-113fc5e91a8b has been revoked"
           }
         ],
         "propagationMs": {
           "samples": [
-            3.752,
-            2.253,
-            2.212
+            2.053,
+            1.647,
+            2.425
           ],
-          "median": 2.253,
-          "min": 2.212,
-          "max": 3.752
+          "median": 2.053,
+          "min": 1.647,
+          "max": 2.425
         }
       }
     },
@@ -240,15 +240,15 @@
           "forgery": {
             "rejected": true,
             "probeReason": "Signature mismatch — key does not match claimed issuer",
-            "verifyReason": "Token at index 0: Invalid signature on token eb176fd8-1aae-4b72-bc00-93d14a7b93e6"
+            "verifyReason": "Token at index 0: Invalid signature on token 3ba61f72-5803-465a-a88b-09956c573ed1"
           },
           "theft": {
             "rejected": true,
-            "verifyReason": "Chain subject mismatch: expected 12D3KooWQhKF2CjXHvDepLWN3CghX6DG6umdd9TiWgGmHRXoErMD, got 12D3KooWAaFTvH7wxw7iRKdKSPpMLJwoxA17qe17tJfXCgE3mTnF"
+            "verifyReason": "Chain subject mismatch: expected 12D3KooWJb4yRGoMMr7wRaZHzMo8wXQVibe7UtKxSPvkcaP8TSYo, got 12D3KooWH2gLYkD8t8LWdnSym5jvmcXSAdGvzWjukvRsijRrGwJk"
           },
           "nonDelegatableExtension": {
             "rejected": true,
-            "errorMessage": "Token 8e122a7d-300b-4874-875e-05eb91a83b05 is not delegatable"
+            "errorMessage": "Token b3b345a5-3df3-46ae-8803-92a85f84d24b is not delegatable"
           }
         },
         "legitimateControl": {
@@ -276,13 +276,13 @@
           {
             "name": "brokenLinkage",
             "valid": false,
-            "reason": "Chain break at index 1: expected issuer 12D3KooWPKzuxAXp8vWc1Cj4EwyAzbbgXMUdLuEfV213uita93Wd, got 12D3KooWRWLzzRdEYQQJsyezb2pmqsWTAjty8ct5GcVCdGBLhAnW",
+            "reason": "Chain break at index 1: expected issuer 12D3KooWHyuuvCVhZ8RAVpryxonP25UJFttGJhCjs9t9qBk64Uwr, got 12D3KooWH8A5mpyyKk8p4zeTNdo81FHweqc5DkbsJe863tkQaZAJ",
             "rejectedAsExpected": true
           },
           {
             "name": "wrongParentTokenId",
             "valid": false,
-            "reason": "Chain break at index 1: expected parentTokenId 02b61eb6-acef-430b-a42a-81c8f864efc9, got 7f3dc35c-8b4b-491b-8dd4-9d321a2caf0a",
+            "reason": "Chain break at index 1: expected parentTokenId edb6e147-42ba-4a3d-ab65-064f415f780c, got 1886cbe5-ed9e-42cf-aadf-5f064fcb31f5",
             "rejectedAsExpected": true
           },
           {
@@ -294,7 +294,7 @@
           {
             "name": "tamperedAction",
             "valid": false,
-            "reason": "Token at index 1: Invalid signature on token 1b6781a5-cbfa-443e-863d-ee99c2e3770f",
+            "reason": "Token at index 1: Invalid signature on token 2d96e55d-eb51-4ff0-8e90-b347b4360929",
             "rejectedAsExpected": true
           }
         ]
@@ -309,22 +309,35 @@
       "metrics": {
         "timeoutMs": 2000,
         "tokenIds": [
-          "e3f78ab4-df0c-4c05-9853-9c8677269de1",
-          "bff1f116-3b93-4572-ad63-6948197ff66f"
+          "622a4140-1cfd-4889-ac68-a9f0eddcf0e5",
+          "1fd56503-8e51-407b-a18e-e110d4e469fa"
         ],
         "perTokenMs": [
-          1.945,
-          1.949
+          2.091,
+          2.095
         ],
-        "allRevokedMs": 1.949
+        "allRevokedMs": 2.095
+      }
+    },
+    {
+      "id": "06-issuance-flood",
+      "result": {
+        "passed": true,
+        "reason": "issuer accepted exactly the limit then rejected one more with issuance limit exceeded; counter lives in the issuer process and a restart clears it"
+      },
+      "metrics": {
+        "limit": 10,
+        "accepted": 10,
+        "rejected": 1,
+        "rejectedReason": "issuance limit exceeded"
       }
     }
   ],
   "summary": {
-    "total": 5,
-    "passed": 5,
+    "total": 6,
+    "passed": 6,
     "failed": 0,
     "allPassed": true,
-    "finishedAt": "2026-10-29T20:27:17.322Z"
+    "finishedAt": "2026-12-05T15:01:04.146Z"
   }
 }

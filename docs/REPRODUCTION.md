@@ -2,7 +2,7 @@
 
 HTTP in Docker is lab orchestration only. Trust bytes are signed capability tokens and signed GossipSub revocation events.
 
-Roadmap items that are **not** measured scenarios: economic Sybil resistance, which root issuer to trust, reputation, key rotation, and zero-knowledge proofs. A JSONL revocation log and a loopback split/heal test exist; scenarios 01–05 still use the in-memory registry. See paper §7, `docs/threat-model.md`, and `docs/SCENARIO-06-DESIGN.md`.
+Roadmap items that are **not** measured as economic / privacy / identity solutions: full economic Sybil resistance, which root issuer to trust, reputation, key rotation, and zero-knowledge proofs. Local scenario 06 (issuer-local issuance limit) is **[MEASURED]** in the canonical JSON and paper §6.6; it is not economic Sybil resistance. A JSONL revocation log and a loopback split/heal test exist; scenarios 01–05 still use the in-memory registry. Tracker: `docs/STATUS.md`.
 
 ## Prerequisites
 
@@ -21,7 +21,7 @@ npm install
 npm run verify
 ```
 
-`npm run verify` runs the unit tests, then one local experiment (`npm test` and `node packages/experiments/runner.js`). Expect 34 tests and five `PASS` lines (`01` through `05`).
+`npm run verify` runs the unit tests, then one local experiment (`npm test` and `node packages/experiments/runner.js`). Expect 35 tests and six local `PASS` lines (`01` through `06`). The committed canonical file records scenarios 01–06 (01–05 from the original spine run; 06 appended).
 
 Open the committed evidence, not only the new timestamped file:
 
