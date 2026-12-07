@@ -88,6 +88,8 @@ import {
       this._publicKeys = new Map()
       // Timestamps of successful issue() calls in this process (sliding window).
       this._issueTimes = []
+      // Opt-in root allowlist. null = any valid-signature root is accepted.
+      this._trustedRootIssuers = null
     }
   
     // ── Lifecycle ──────────────────────────────────────────────────────────
@@ -140,6 +142,20 @@ import {
      */
     registerPeer (peerId, publicKey) {
       this._publicKeys.set(peerId, publicKey)
+    }
+
+    /**
+     * Opt-in root-issuer allowlist for verify().
+     * Pass peer ID strings to enforce; pass null/undefined to disable (default).
+     * Finding an Ed25519 key in a Peer ID is not the same as trusting that peer as a root.
+     * @param {Iterable<string>|null|undefined} peerIds
+     */
+    setTrustedRootIssuers (peerIds) {
+      if (peerIds == null) {
+        this._trustedRootIssuers = null
+        return
+      }
+      this._trustedRootIssuers = new Set(peerIds)
     }
   
     async _resolvePublicKey (peerId) {
@@ -224,7 +240,8 @@ import {
         chain,
         claimedSubject,
         (peerId) => this._resolvePublicKey(peerId),
-        this.registry.asSet()
+        this.registry.asSet(),
+        this._trustedRootIssuers
       )
       console.log(`[TrustManager:${this._shortId()}] Verify chain from ${claimedSubject.slice(0, 12)}…: ${result.valid ? '✅ VALID' : '❌ INVALID'} — ${result.reason}`)
       return result

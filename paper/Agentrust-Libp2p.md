@@ -21,7 +21,7 @@ Existing libp2p infrastructure provides strong *identity* (via Ed25519 PeerIDs a
 
 - I present **AgentTrust**, a lightweight trust layer for libp2p that introduces signed capability tokens, transitive delegation chains, gossip-propagated revocation, and cryptographic Sybil resistance — all built exclusively on primitives already present in the js-libp2p stack. 
 
-  - We describe the protocol design, implement a proof-of-concept in JavaScript on Node.js, and evaluate it across six local experiment scenarios on a five-node mesh (Docker Compose still runs the original five). 
+  - We describe the protocol design, implement a proof-of-concept in JavaScript on Node.js, and evaluate it across seven local experiment scenarios on a five-node mesh (Docker Compose still runs the original five). 
   - In my measurements, delegation chains of depth 1 to 8 verify at roughly 0.05 ms per token while the verifier holds no connection to the issuer, and depth 9 is rejected; revocations reach a verifier in a few milliseconds on a single host; and the three forgery, chain-theft, and non-delegatable-extension attempts we ran were all rejected. 
   - The experiments also exposed a missing parent-link check in chain verification, which is now fixed. 
   - We identify economic Sybil resistance, reputation, identity continuity, and zero-knowledge reputation as open problems aligned with libp2p’s own security guidance (authorization and Sybil mitigations live above the transport layer [libp2pSec]). 
@@ -81,7 +81,7 @@ parentTokenId — tokenId of the parent (null for root tokens)
 signature     — base64url Ed25519 signature over canonical JSON payload
 ```
 
-The signature is computed over all fields except `signature` itself, with keys sorted lexicographically to ensure canonical form. Verification uses the issuer's public key. For Ed25519, that key is embedded in the Peer ID: `publicKeyFromPeerId` calls `peerIdFromString(issuer).publicKey` (`Ed25519PeerId.publicKey`, identity multihash `0x00`). `registerPeer` does not override that key. Which Peer ID is allowed to be a root issuer is not decided by this lookup. v0.1 has no root allowlist.
+The signature is computed over all fields except `signature` itself, with keys sorted lexicographically to ensure canonical form. Verification uses the issuer's public key. For Ed25519, that key is embedded in the Peer ID: `publicKeyFromPeerId` calls `peerIdFromString(issuer).publicKey` (`Ed25519PeerId.publicKey`, identity multihash `0x00`). `registerPeer` does not override that key. Which Peer ID is allowed to be a root issuer is not decided by this lookup. Verifiers may opt in with `setTrustedRootIssuers` (scenario 07 / §6.7); the default remains unrestricted.
 
 ### 3.2 Delegation Chain
 
@@ -203,7 +203,7 @@ npm run experiment:bench    # 5 runs, writes results/bench-summary.json
 
 ## 6. Experiments and Evaluation
 
-> **Note:** Every number in this section is **[MEASURED]** and comes from a committed results file: `results/experiment-run-canonical.json` (scenarios 01–05: local mesh, run `2026-10-29T20-27-16-041Z`, Node v24.10.0; scenario 06 appended from local run `2026-12-04T20-14-33-766Z`, same Node), `results/bench-summary.json` (median, with min–max, over 5 consecutive local runs; raw files in `results/bench/`), and `results/experiment-run-canonical-docker.json` (Docker testnet, run `2026-10-26T14-20-08-270Z`, Node v22.23.4; scenarios 01–05 only). Statements that no run backs are labelled **[NOT MEASURED]**.
+> **Note:** Every number in this section is **[MEASURED]** and comes from a committed results file: `results/experiment-run-canonical.json` (scenarios 01–05: local mesh, run `2026-10-29T20-27-16-041Z`, Node v24.10.0; scenario 06 appended from `2026-12-04T20-14-33-766Z`; scenario 07 appended from `2026-12-07T18-35-51-826Z`, same Node), `results/bench-summary.json` (median, with min–max, over 5 consecutive local runs; raw files in `results/bench/`), and `results/experiment-run-canonical-docker.json` (Docker testnet, run `2026-10-26T14-20-08-270Z`, Node v22.23.4; scenarios 01–05 only). Statements that no run backs are labelled **[NOT MEASURED]**.
 
 **Method.** Five agents (bootstrap, issuer, delegatee, verifier, attacker) connect to the bootstrap node in a star topology. A scenario starts only after the revocation topic mesh has formed (the bootstrap node sees four connected peers, four subscribers and four mesh peers). In *local* mode the five libp2p nodes run in one OS process on 127.0.0.1. In *Docker* mode they run in five containers on one bridge network, and the runner drives them through an HTTP control API used only for orchestration; tokens and revocations still travel as signed tokens and GossipSub messages. Times come from `performance.now()`.
 
@@ -308,6 +308,16 @@ The canonical local run (1.78 ms) sits inside the five-run range (1.59–3.08 ms
 
 **Honest reading.** This is a negative test of an in-process issuance policy. It is not economic Sybil resistance: there is no stake, proof-of-work, or web of trust, and a restarted issuer starts with an empty counter.
 
+### 6.7 Scenario 07 — Root-Issuer Allowlist
+
+**Setup:** The verifier enables an opt-in allowlist containing only the mesh issuer Peer ID (`setTrustedRootIssuers`). The issuer creates a root chain for the delegatee (expect accept). A fresh ephemeral Peer ID then issues a separately signed root to the same subject (expect reject). The allowlist is cleared afterward so later runs stay unlimited. Default is off: scenarios 01–06 do not set it. Docker does not run this scenario in the current harness.
+
+**Success criterion:** The allowlisted root verifies; the stranger root is rejected with reason exactly `untrusted root issuer` after its signature has already verified.
+
+**Result [MEASURED]:** All criteria held (`allowedAccepted: true`, `untrustedRejected: true`, `rejectedReason: "untrusted root issuer"` in `results/experiment-run-canonical.json`, source run `2026-12-07T18-35-51-826Z`).
+
+**Honest reading.** Resolving an Ed25519 public key from a Peer ID is not the same as authorizing that Peer ID as a root. The allowlist is verifier-local policy, not a DHT or directory.
+
 
 ## 7. Limitations and Future Work
 
@@ -357,7 +367,7 @@ AgentTrust advances the libp2p ecosystem in the following ways:
 
 - I presented **AgentTrust, a lightweight trust protocol for libp2p** that enables autonomous nodes to issue, delegate, verify, and revoke capability tokens without any central authority. 
 
-- The protocol is implemented as a proof-of-concept in JavaScript on Node.js, reproduced in a five-node Docker Compose testnet, and evaluated across six local experiment scenarios covering delegation depth, revocation propagation, forgery and theft attempts, chain integrity, concurrent revocation, and an issuer-local issuance-rate limit. All measured claims in this paper trace to committed result files; everything else is labelled not measured or proposed.
+- The protocol is implemented as a proof-of-concept in JavaScript on Node.js, reproduced in a five-node Docker Compose testnet, and evaluated across seven local experiment scenarios covering delegation depth, revocation propagation, forgery and theft attempts, chain integrity, concurrent revocation, an issuer-local issuance-rate limit, and a verifier root-issuer allowlist. All measured claims in this paper trace to committed result files; everything else is labelled not measured or proposed.
 - I believe **AgentTrust provides a practical, near-term foundation for Trust-as-infrastructure in the libp2p ecosystem, and a concrete starting point for the deeper open problems of ZK reputation and economic Sybil resistance.**
 
 <div align="center">

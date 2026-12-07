@@ -29,10 +29,11 @@ const canonical = JSON.parse(readFileSync(canonicalPath, 'utf8'))
 const ids = (canonical.scenarios ?? []).map(s => s.id)
 if (
   canonical.summary?.allPassed !== true
-  || canonical.scenarios?.length !== 6
+  || canonical.scenarios?.length !== 7
   || !ids.includes('06-issuance-flood')
+  || !ids.includes('07-root-allowlist')
 ) {
-  console.error('[verify] results/experiment-run-canonical.json is missing a 6/6 pass including 06-issuance-flood')
+  console.error('[verify] results/experiment-run-canonical.json is missing a 7/7 pass including 06 and 07')
   process.exit(1)
 }
 

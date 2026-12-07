@@ -333,11 +333,25 @@
       },
       "measuredFromRunId": "2026-12-04T20-14-33-766Z",
       "measuredNodeVersion": "v24.10.0"
+    },
+    {
+      "id": "07-root-allowlist",
+      "result": {
+        "passed": true,
+        "reason": "allowlisted root accepted; fresh valid-signature root rejected with untrusted root issuer"
+      },
+      "metrics": {
+        "allowedAccepted": true,
+        "untrustedRejected": true,
+        "rejectedReason": "untrusted root issuer"
+      },
+      "measuredFromRunId": "2026-12-07T18-35-51-826Z",
+      "measuredNodeVersion": "v24.10.0"
     }
   ],
   "summary": {
-    "total": 6,
-    "passed": 6,
+    "total": 7,
+    "passed": 7,
     "failed": 0,
     "allPassed": true,
     "finishedAt": "2026-10-29T20:27:16.228Z"

@@ -7,7 +7,7 @@
 
 We **prove:** signed capabilities, delegation chains (≤ 8), offline verification, gossip-backed revocation, and **cryptographic** forgery rejection.
 
-We **do not prove (yet):** economic Sybil resistance (beyond the measured in-process issue limit), which root issuer a verifier should trust, global reputation, privacy-preserving verification, key rotation, or revocation under eclipse or WAN partition. A loopback split/heal test reloads a JSONL log and republishes on GossipSub. It is not a measured scenario. Tracker: `docs/STATUS.md`.
+We **do not prove (yet):** economic Sybil resistance (beyond the measured in-process issue limit), a shared/distributed root-of-trust directory (scenario 07 is verifier-local allowlist only), global reputation, privacy-preserving verification, key rotation, or revocation under eclipse or WAN partition. A loopback split/heal test reloads a JSONL log and republishes on GossipSub. It is not a measured scenario. Tracker: `docs/STATUS.md`.
 
 ---
 
@@ -53,12 +53,13 @@ We assume the adversary **cannot**:
 | Revocation during a loopback split, then heal after issuer restart | `packages/node/test/revocation-partition.test.js` | Registries converge after `syncRevocations`. Not a scenario row, not WAN, not eclipse |
 | Broken chain linkage / wrong parent | `scenario-04` | `verifyChain` rejects — PASS |
 | Concurrent revocations | `scenario-05` | Both IDs in registry before reject |
+| Untrusted root with valid signature | `scenario-07-root-allowlist` | Allowlisted root accepts; stranger root → `untrusted root issuer` |
 
 ---
 
 ## 3. Trust Assumptions
 
-- **Issuers are trusted** at the root. If the root issuer is compromised, all its tokens and descendants are compromised. This is analogous to a CA compromise and is noted as a limitation.
+- **Root issuers are a policy choice.** Default verify accepts any valid-signature root. With `setTrustedRootIssuers`, only listed Peer IDs are accepted as roots (scenario 07). If a trusted root is compromised, all its tokens and descendants are compromised — analogous to a CA compromise.
 - **GossipSub mesh** delivers revocations while peers stay in the mesh, and does not guarantee timing bounds in adversarial conditions. A split that outlives the message cache needs `syncRevocations` on the same topic.
 - **PeerID freshness** is not verified — a peer could reuse an old PeerID. Identity continuity is out of scope for this prototype.
 

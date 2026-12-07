@@ -3,8 +3,8 @@
  * AgentTrust — Experiment orchestrator.
  *
  * Runs scenarios against five agents and writes structured JSON to results/.
- * Local mode runs 01–06. Docker mode keeps 01–05 (issuer-process env cannot be
- * toggled mid-suite over HTTP without a new control route).
+ * Local mode runs 01–07. Docker mode keeps 01–05 (issuer-process env and
+ * verifier allowlist cannot be toggled mid-suite over HTTP without new routes).
  *
  * Modes (AGENTRUST_MODE):
  *   local   (default) five in-process libp2p nodes on 127.0.0.1
@@ -31,6 +31,7 @@ import { runScenario03 }            from './scenario-03-sybil-probe.js'
 import { runScenario04 }            from './scenario-04-multihop-chain.js'
 import { runScenario05 }            from './scenario-05-concurrent-revocation.js'
 import { runScenario06 }            from './scenario-06-issuance-flood.js'
+import { runScenario07 }            from './scenario-07-root-allowlist.js'
 
 const __dirname = dirname(fileURLToPath(import.meta.url))
 
@@ -73,10 +74,10 @@ async function main () {
     ['04: Chain Integrity',         () => runScenario04({ issuer, delegatee, verifier })],
     ['05: Concurrent Revocation',   () => runScenario05({ issuer, delegatee, verifier })]
   ]
-  // Scenario 06 enables AGENTRUST_ISSUE_LIMIT on the issuer process mid-suite.
-  // That only works in local mode; Docker issuer containers stay unlimited for 01–05.
+  // Scenarios 06–07 need in-process TrustManager state mid-suite (local only).
   if (mode === 'local') {
     scenarios.push(['06: Issuance Flood', () => runScenario06({ issuer })])
+    scenarios.push(['07: Root Allowlist', () => runScenario07({ issuer, delegatee, verifier })])
   }
 
   for (const [title, run] of scenarios) {

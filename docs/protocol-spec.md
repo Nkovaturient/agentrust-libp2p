@@ -15,6 +15,7 @@
 | Revocation | §4 | 02, 05 (+ Docker gossip path) |
 | Crypto Sybil (forgery) | §5 | 03 |
 | Issuer-local issue rate limit | Outside protocol (env on `issue`) | 06 (local); not economic Sybil |
+| Root-issuer allowlist | Verifier-local policy on `verify` | 07 (local); not a directory |
 | Reputation | Topic reserved §6 | **Not in v0.1** |
 | Identity continuity | — | **Not in v0.1** (key rotation breaks tokens) |
 | Privacy / ZK | §7 | **Not in v0.1** |
@@ -76,7 +77,7 @@ A verifier checks:
 5. If `parentTokenId` is set, the parent token also passes all checks ✓ (recursive)
 6. `subject` matches the PeerID of the peer presenting the token ✓
 
-For an Ed25519 issuer, step 1 uses the public key embedded in the Peer ID (`peerIdFromString(issuer).publicKey` in `TrustManager._resolvePublicKey`). That resolves the key without a directory. It does not decide that this Peer ID is an allowed root issuer. v0.1 has no root allowlist. `registerPeer` supplies a key only when the Peer ID does not embed one, and it does not override an embedded Ed25519 key.
+For an Ed25519 issuer, step 1 uses the public key embedded in the Peer ID (`peerIdFromString(issuer).publicKey` in `TrustManager._resolvePublicKey`). That resolves the key without a directory. It does not decide that this Peer ID is an allowed root issuer. Verifiers may call `setTrustedRootIssuers`; when set, a root whose issuer is absent is rejected with `untrusted root issuer` after the root signature verifies (scenario 07). Default is unrestricted. `registerPeer` supplies a key only when the Peer ID does not embed one, and it does not override an embedded Ed25519 key.
 
 ---
 

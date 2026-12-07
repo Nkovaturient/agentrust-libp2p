@@ -21,9 +21,10 @@ const MAX_CHAIN_DEPTH = 8
  * @param {string}    claimedSubject  — PeerID of the peer presenting the chain
  * @param {Function}  getPublicKey    — async (peerId: string) => PublicKey
  * @param {Set}       revocationSet   — set of revoked tokenIds
+ * @param {Set|null}  [trustedRoots]  — when set, root issuer must be in this set
  * @returns {{ valid: boolean, reason: string, depth: number }}
  */
-export async function verifyChain (chain, claimedSubject, getPublicKey, revocationSet) {
+export async function verifyChain (chain, claimedSubject, getPublicKey, revocationSet, trustedRoots = null) {
   if (!chain || chain.length === 0) {
     return { valid: false, reason: 'Empty chain', depth: 0 }
   }
@@ -48,6 +49,11 @@ export async function verifyChain (chain, claimedSubject, getPublicKey, revocati
     const result = await verifyToken(token, getPublicKey, revocationSet)
     if (!result.valid) {
       return { valid: false, reason: `Token at index ${i}: ${result.reason}`, depth: chain.length }
+    }
+
+    // After the root signature verifies, optional policy: which Peer ID may be a root.
+    if (i === 0 && trustedRoots && !trustedRoots.has(token.issuer)) {
+      return { valid: false, reason: 'untrusted root issuer', depth: chain.length }
     }
 
     // Chain linkage: each token's issuer must be the previous token's subject
