@@ -90,6 +90,8 @@ import {
       this._issueTimes = []
       // Opt-in root allowlist. null = any valid-signature root is accepted.
       this._trustedRootIssuers = null
+      // Opt-in transitive issuance. null = issue() does not require a prior chain.
+      this._transitiveRoots = null
     }
   
     // ── Lifecycle ──────────────────────────────────────────────────────────
@@ -157,7 +159,34 @@ import {
       }
       this._trustedRootIssuers = new Set(peerIds)
     }
+
+    /**
+     * Opt-in: a non-root issuer signs only for a subject that already holds
+     * a chain whose root is in peerIds. This issuer may mint freely when its
+     * own Peer ID is in that set. Pass null to disable (default).
+     * @param {Iterable<string>|null|undefined} peerIds
+     */
+    setTransitiveIssuance (peerIds) {
+      if (peerIds == null) {
+        this._transitiveRoots = null
+        return
+      }
+      this._transitiveRoots = new Set(peerIds)
+    }
   
+    async _assertTransitiveSubject (subjectPeerId, priorChain) {
+      if (!this._transitiveRoots || this._transitiveRoots.has(this.peerId)) return
+      if (!priorChain) throw new Error('subject lacks trusted capability')
+      const result = await verifyChain(
+        priorChain,
+        subjectPeerId,
+        (peerId) => this._resolvePublicKey(peerId),
+        this.registry.asSet(),
+        this._transitiveRoots
+      )
+      if (!result.valid) throw new Error('subject lacks trusted capability')
+    }
+
     async _resolvePublicKey (peerId) {
       const embedded = publicKeyFromPeerId(peerId)
       if (embedded) return embedded
@@ -171,10 +200,16 @@ import {
      * When AGENTRUST_ISSUE_LIMIT is set, successful issues in a sliding
      * window (AGENTRUST_ISSUE_WINDOW_MS, default 60000) are capped. Over
      * the limit throws before a token is signed. Default is unlimited.
+     * When setTransitiveIssuance is on and this issuer is not a listed root,
+     * priorChain must verify for subjectPeerId under that root set, or
+     * issue throws `subject lacks trusted capability` before signing.
      * @param {object} opts — see issueCapability() in capability.js
+     * @param {object[]} [opts.priorChain]
      * @returns {object[]}  — a chain containing just this root token
      */
-    async issue ({ subjectPeerId, action, scope, delegatable, ttlSeconds }) {
+    async issue ({ subjectPeerId, action, scope, delegatable, ttlSeconds, priorChain }) {
+      await this._assertTransitiveSubject(subjectPeerId, priorChain)
+
       const config = readIssueLimitConfig()
       if (config) {
         const now = Date.now()

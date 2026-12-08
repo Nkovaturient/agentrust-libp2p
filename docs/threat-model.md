@@ -7,7 +7,7 @@
 
 We **prove:** signed capabilities, delegation chains (≤ 8), offline verification, gossip-backed revocation, and **cryptographic** forgery rejection.
 
-We **do not prove (yet):** economic Sybil resistance (beyond the measured in-process issue limit), a shared/distributed root-of-trust directory (scenario 07 is verifier-local allowlist only), global reputation, privacy-preserving verification, key rotation, or revocation under eclipse or WAN partition. A loopback split/heal test reloads a JSONL log and republishes on GossipSub. It is not a measured scenario. Tracker: `docs/STATUS.md`.
+We **do not prove (yet):** stake or proof-of-work Sybil cost (scenario 08 only stops a non-root issuer from minting to strangers), a shared/distributed root-of-trust directory (scenario 07 is verifier-local allowlist only), global reputation, privacy-preserving verification, key rotation, or revocation under eclipse or WAN partition. A loopback split/heal test reloads a JSONL log and republishes on GossipSub. It is not a measured scenario. Tracker: `docs/STATUS.md`.
 
 ---
 
@@ -54,6 +54,7 @@ We assume the adversary **cannot**:
 | Broken chain linkage / wrong parent | `scenario-04` | `verifyChain` rejects — PASS |
 | Concurrent revocations | `scenario-05` | Both IDs in registry before reject |
 | Untrusted root with valid signature | `scenario-07-root-allowlist` | Allowlisted root accepts; stranger root → `untrusted root issuer` |
+| Non-root mint to a stranger | `scenario-08-transitive-issuance` | Stranger and self-signed chain throw `subject lacks trusted capability`; proven subject is issued |
 
 ---
 

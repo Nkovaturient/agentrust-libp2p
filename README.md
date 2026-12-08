@@ -168,10 +168,10 @@ Not new cryptography — **integration**: same keys as Peer ID, revocation on **
 Smallest way to run **separate libp2p processes** and still drive scenarios reproducibly. HTTP is **lab remote control**; trust bytes are signed tokens + gossip revocations. Documented as non-production API.
 
 **What’s implemented?**  
-Trust package, shared experiment harness (`packages/experiments/lib/*`), seven local measured scenarios with structured metrics (depth 1–8 + depth 9 rejection, revocation timing, forgery/theft/extension attacks, chain-integrity negatives, concurrent revocation, issuer-local issuance flood, root-issuer allowlist), `AGENTRUST_MODE=local|docker` (Docker runs 01–05), a Docker mesh with deterministic testnet identities, 37 unit tests, and a 5-run benchmark feeding paper §6.
+Trust package, shared experiment harness (`packages/experiments/lib/*`), eight local measured scenarios with structured metrics (depth 1–8 + depth 9 rejection, revocation timing, forgery/theft/extension attacks, chain-integrity negatives, concurrent revocation, issuer-local issuance flood, root-issuer allowlist, transitive issuance), `AGENTRUST_MODE=local|docker` (Docker runs 01–05), a Docker mesh with deterministic testnet identities, 39 unit tests, and a 5-run benchmark feeding paper §6.
 
 **What must still be researched / proved (not in current plan scope)?**  
-Shared/distributed root-of-trust (scenario 07 is verifier-local only); economic Sybil beyond the opt-in issuer-local issue limit (scenario 06 / §6.6 is only that limit); eclipse and WAN partition (loopback split/heal reloads a JSONL log and republishes on GossipSub, and is not a measured scenario); peer scoring tied to capabilities; ZK “valid chain + not revoked” without revealing intermediates; key rotation / identity continuity ([open in libp2p community](https://discuss.libp2p.io/)). Tracker: `docs/STATUS.md`.
+Shared/distributed root-of-trust (scenario 07 is verifier-local only); stake or proof-of-work (scenario 08 only blocks non-root issuers from minting to strangers); eclipse and WAN partition (loopback split/heal reloads a JSONL log and republishes on GossipSub, and is not a measured scenario); peer scoring tied to capabilities; ZK “valid chain + not revoked” without revealing intermediates; key rotation / identity continuity ([open in libp2p community](https://discuss.libp2p.io/)). Tracker: `docs/STATUS.md`.
 
 ---
 
@@ -181,8 +181,8 @@ Shared/distributed root-of-trust (scenario 07 is verifier-local only); economic 
 |-----------|--------|
 | Protocol spec (draft) | ✅ Living doc |
 | Core `TrustManager` + GossipSub revoke | ✅ In repo |
-| Unit tests | ✅ Capability, delegation, Peer ID keys, revocation log, issuance limit, root allowlist, loopback partition (37 tests) |
-| Experiments + JSON metrics | ✅ Seven local measured scenarios in canonical JSON; Docker still 01–05 |
+| Unit tests | ✅ Capability, delegation, Peer ID keys, revocation log, issuance limit, root allowlist, transitive issuance, loopback partition (39 tests) |
+| Experiments + JSON metrics | ✅ Eight local measured scenarios in canonical JSON; Docker still 01–05 |
 | Docker distributed mesh + runner | ✅ `docker compose up` runs the suite end to end |
 | Paper | ✍️ Draft — §6 reports measured results from the committed run files |
 

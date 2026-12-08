@@ -347,11 +347,27 @@
       },
       "measuredFromRunId": "2026-12-07T18-35-51-826Z",
       "measuredNodeVersion": "v24.10.0"
+    },
+    {
+      "id": "08-transitive-issuance",
+      "result": {
+        "passed": true,
+        "reason": "trusted root minted; non-root rejected a stranger and a self-signed chain with subject lacks trusted capability, and issued to a subject that already held the root chain"
+      },
+      "metrics": {
+        "rootBootstrapAccepted": true,
+        "strangerRejected": true,
+        "provenSubjectAccepted": true,
+        "selfSignedRejected": true,
+        "rejectedReason": "subject lacks trusted capability"
+      },
+      "measuredFromRunId": "2026-12-08T18-09-21-447Z",
+      "measuredNodeVersion": "v24.10.0"
     }
   ],
   "summary": {
-    "total": 7,
-    "passed": 7,
+    "total": 8,
+    "passed": 8,
     "failed": 0,
     "allPassed": true,
     "finishedAt": "2026-10-29T20:27:16.228Z"

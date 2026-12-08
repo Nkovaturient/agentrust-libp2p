@@ -16,6 +16,7 @@
 | Crypto Sybil (forgery) | §5 | 03 |
 | Issuer-local issue rate limit | Outside protocol (env on `issue`) | 06 (local); not economic Sybil |
 | Root-issuer allowlist | Verifier-local policy on `verify` | 07 (local); not a directory |
+| Transitive issuance | Non-root `issue` requires a trusted-root chain | 08 (local); not stake or PoW |
 | Reputation | Topic reserved §6 | **Not in v0.1** |
 | Identity continuity | — | **Not in v0.1** (key rotation breaks tokens) |
 | Privacy / ZK | §7 | **Not in v0.1** |
