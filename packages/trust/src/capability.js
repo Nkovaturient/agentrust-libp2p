@@ -116,12 +116,13 @@ export async function delegateCapability ({
   delegatorKey,
   newSubjectPeerId,
   delegatable  = false,
-  ttlSeconds   = 1800
+  ttlSeconds   = 1800,
+  successor    = false
 }) {
   if (!parentToken.delegatable) {
     throw new Error(`Token ${parentToken.tokenId} is not delegatable`)
   }
-  if (parentToken.subject !== delegatorPeerId) {
+  if (!successor && parentToken.subject !== delegatorPeerId) {
     throw new Error('Delegator must be the subject of the parent token')
   }
 

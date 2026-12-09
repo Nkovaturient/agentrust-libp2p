@@ -18,7 +18,7 @@
 | Root-issuer allowlist | Verifier-local policy on `verify` | 07 (local); not a directory |
 | Transitive issuance | Non-root `issue` requires a trusted-root chain | 08 (local); not stake or PoW |
 | Reputation | Topic reserved §6 | **Not in v0.1** |
-| Identity continuity | — | **Not in v0.1** (key rotation breaks tokens) |
+| Identity continuity | Presented `peer-rotation` for one delegation step | 10 (local); does not rotate the libp2p Peer ID |
 | Privacy / ZK | Disclosure count §6.9; ZK not implemented | 09 (local); not a hiding proof |
 
 **Out of trust boundary:** HTTP endpoints used only to **orchestrate** multi-container experiment runs (issue/delegate/verify/revoke commands). They are not part of the authorization protocol and must not be deployed as a production API.

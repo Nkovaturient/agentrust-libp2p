@@ -7,7 +7,7 @@
 
 We **prove:** signed capabilities, delegation chains (≤ 8), offline verification, gossip-backed revocation, and **cryptographic** forgery rejection.
 
-We **do not prove (yet):** stake or proof-of-work Sybil cost (scenario 08 only stops a non-root issuer from minting to strangers), a shared/distributed root-of-trust directory (scenario 07 is verifier-local allowlist only), global reputation, privacy-preserving verification, key rotation, or revocation under eclipse or WAN partition. A loopback split/heal test reloads a JSONL log and republishes on GossipSub. It is not a measured scenario. Tracker: `docs/STATUS.md`.
+We **do not prove (yet):** stake or proof-of-work Sybil cost (scenario 08 only stops a non-root issuer from minting to strangers), a shared/distributed root-of-trust directory (scenario 07 is verifier-local allowlist only), global reputation, privacy-preserving verification, libp2p Peer ID rotation (scenario 10 is one presented subject link), or revocation under eclipse or WAN partition. A loopback split/heal test reloads a JSONL log and republishes on GossipSub. It is not a measured scenario. Tracker: `docs/STATUS.md`.
 
 ---
 
@@ -63,7 +63,7 @@ We assume the adversary **cannot**:
 
 - **Root issuers are a policy choice.** Default verify accepts any valid-signature root. With `setTrustedRootIssuers`, only listed Peer IDs are accepted as roots (scenario 07). If a trusted root is compromised, all its tokens and descendants are compromised — analogous to a CA compromise.
 - **GossipSub mesh** delivers revocations while peers stay in the mesh, and does not guarantee timing bounds in adversarial conditions. A split that outlives the message cache needs `syncRevocations` on the same topic.
-- **PeerID freshness** is not verified — a peer could reuse an old PeerID. Identity continuity is out of scope for this prototype.
+- **PeerID freshness** is not verified — a peer could reuse an old PeerID. Scenario 10 lets a new Peer ID extend one chain when the old subject signs a rotation and the verifier is shown it. That link is not gossiped, and the node's libp2p Peer ID does not change.
 
 ---
 

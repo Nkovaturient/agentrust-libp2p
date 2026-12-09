@@ -9,7 +9,8 @@
  * Spec: docs/PROTOCOL_SPEC.md §3
  */
 
-import { verifyToken } from './capability.js'
+import { verifyToken, signToken, verifySignature } from './capability.js'
+import { peerIdFromString } from '@libp2p/peer-id'
 
 // Maximum chain depth — keeps verification cost bounded
 const MAX_CHAIN_DEPTH = 8
@@ -22,9 +23,10 @@ const MAX_CHAIN_DEPTH = 8
  * @param {Function}  getPublicKey    — async (peerId: string) => PublicKey
  * @param {Set}       revocationSet   — set of revoked tokenIds
  * @param {Set|null}  [trustedRoots]  — when set, root issuer must be in this set
+ * @param {object[]}  [rotations]     — signed previousPeerId → nextPeerId links
  * @returns {{ valid: boolean, reason: string, depth: number }}
  */
-export async function verifyChain (chain, claimedSubject, getPublicKey, revocationSet, trustedRoots = null) {
+export async function verifyChain (chain, claimedSubject, getPublicKey, revocationSet, trustedRoots = null, rotations = []) {
   if (!chain || chain.length === 0) {
     return { valid: false, reason: 'Empty chain', depth: 0 }
   }
@@ -56,8 +58,8 @@ export async function verifyChain (chain, claimedSubject, getPublicKey, revocati
       return { valid: false, reason: 'untrusted root issuer', depth: chain.length }
     }
 
-    // Chain linkage: each token's issuer must be the previous token's subject
-    if (i > 0 && chain[i - 1].subject !== token.issuer) {
+    // Chain linkage: issuer is the previous subject, or a signed successor of that subject.
+    if (i > 0 && !await issuerContinues(chain[i - 1].subject, token.issuer, rotations)) {
       return {
         valid:  false,
         reason: `Chain break at index ${i}: expected issuer ${chain[i - 1].subject}, got ${token.issuer}`,
@@ -95,6 +97,46 @@ export async function verifyChain (chain, claimedSubject, getPublicKey, revocati
   }
 
   return { valid: true, reason: 'ok', depth: chain.length }
+}
+
+async function issuerContinues (previousSubject, issuer, rotations) {
+  if (previousSubject === issuer) return true
+  for (const event of rotations ?? []) {
+    if (event?.previousPeerId !== previousSubject || event?.nextPeerId !== issuer) continue
+    if (await verifyPeerRotation(event)) return true
+  }
+  return false
+}
+
+/**
+ * Old subject signs that nextPeerId may continue a chain in its place.
+ * @param {object} opts
+ * @param {string} opts.previousPeerId
+ * @param {PrivateKey} opts.previousKey
+ * @param {string} opts.nextPeerId
+ */
+export async function createPeerRotation ({ previousPeerId, previousKey, nextPeerId }) {
+  const event = {
+    version: 'agentrust/0.1',
+    type: 'peer-rotation',
+    previousPeerId,
+    nextPeerId
+  }
+  event.signature = await signToken(event, previousKey)
+  return event
+}
+
+export async function verifyPeerRotation (event) {
+  if (!event || event.type !== 'peer-rotation') return false
+  if (typeof event.previousPeerId !== 'string' || typeof event.nextPeerId !== 'string') return false
+  if (event.previousPeerId === event.nextPeerId) return false
+  try {
+    const publicKey = peerIdFromString(event.previousPeerId).publicKey
+    if (!publicKey) return false
+    return await verifySignature(event, publicKey)
+  } catch {
+    return false
+  }
 }
 
 /**

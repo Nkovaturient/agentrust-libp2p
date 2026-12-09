@@ -21,7 +21,7 @@ Existing libp2p infrastructure provides strong *identity* (via Ed25519 PeerIDs a
 
 - I present **AgentTrust**, a lightweight trust layer for libp2p that introduces signed capability tokens, transitive delegation chains, gossip-propagated revocation, and cryptographic Sybil resistance — all built exclusively on primitives already present in the js-libp2p stack. 
 
-  - We describe the protocol design, implement a proof-of-concept in JavaScript on Node.js, and evaluate it across nine local experiment scenarios on a five-node mesh (Docker Compose still runs the original five). 
+  - We describe the protocol design, implement a proof-of-concept in JavaScript on Node.js, and evaluate it across ten local experiment scenarios on a five-node mesh (Docker Compose still runs the original five). 
   - In my measurements, delegation chains of depth 1 to 8 verify at roughly 0.05 ms per token while the verifier holds no connection to the issuer, and depth 9 is rejected; revocations reach a verifier in a few milliseconds on a single host; and the three forgery, chain-theft, and non-delegatable-extension attempts we ran were all rejected. 
   - The experiments also exposed a missing parent-link check in chain verification, which is now fixed. 
   - We identify economic Sybil resistance, reputation, identity continuity, and zero-knowledge reputation as open problems aligned with libp2p’s own security guidance (authorization and Sybil mitigations live above the transport layer [libp2pSec]). 
@@ -203,7 +203,7 @@ npm run experiment:bench    # 5 runs, writes results/bench-summary.json
 
 ## 6. Experiments and Evaluation
 
-> **Note:** Every number in this section is **[MEASURED]** and comes from a committed results file: `results/experiment-run-canonical.json` (scenarios 01–05: local mesh, run `2026-10-29T20-27-16-041Z`, Node v24.10.0; scenario 06 appended from `2026-12-04T20-14-33-766Z`; scenario 07 appended from `2026-12-07T18-35-51-826Z`; scenario 08 appended from `2026-12-08T18-09-21-447Z`; scenario 09 appended from `2026-12-09T18-21-30-532Z`, same Node), `results/bench-summary.json` (median, with min–max, over 5 consecutive local runs; raw files in `results/bench/`), and `results/experiment-run-canonical-docker.json` (Docker testnet, run `2026-10-26T14-20-08-270Z`, Node v22.23.4; scenarios 01–05 only). Statements that no run backs are labelled **[NOT MEASURED]**.
+> **Note:** Every number in this section is **[MEASURED]** and comes from a committed results file: `results/experiment-run-canonical.json` (scenarios 01–05: local mesh, run `2026-10-29T20-27-16-041Z`, Node v24.10.0; scenario 06 appended from `2026-12-04T20-14-33-766Z`; scenario 07 appended from `2026-12-07T18-35-51-826Z`; scenario 08 appended from `2026-12-08T18-09-21-447Z`; scenario 09 appended from `2026-12-09T18-21-30-532Z`; scenario 10 appended from `2026-12-09T18-34-15-213Z`, same Node), `results/bench-summary.json` (median, with min–max, over 5 consecutive local runs; raw files in `results/bench/`), and `results/experiment-run-canonical-docker.json` (Docker testnet, run `2026-10-26T14-20-08-270Z`, Node v22.23.4; scenarios 01–05 only). Statements that no run backs are labelled **[NOT MEASURED]**.
 
 **Method.** Five agents (bootstrap, issuer, delegatee, verifier, attacker) connect to the bootstrap node in a star topology. A scenario starts only after the revocation topic mesh has formed (the bootstrap node sees four connected peers, four subscribers and four mesh peers). In *local* mode the five libp2p nodes run in one OS process on 127.0.0.1. In *Docker* mode they run in five containers on one bridge network, and the runner drives them through an HTTP control API used only for orchestration; tokens and revocations still travel as signed tokens and GossipSub messages. Times come from `performance.now()`.
 
@@ -338,13 +338,23 @@ The canonical local run (1.78 ms) sits inside the five-run range (1.59–3.08 ms
 
 **Honest reading.** This counts what verification already receives. It is not a zero-knowledge proof and it does not hide intermediate Peer IDs.
 
+### 6.10 Scenario 10 — Identity Continuity
+
+**Setup:** The issuer grants a delegatable token to the delegatee. The delegatee then creates a new Ed25519 Peer ID. That new Peer ID tries to delegate the token. It also tries again with a `peer-rotation` signed by the old subject key. The verifier checks the extended chain with no rotation, with the real rotation, and with a rotation signed by the attacker. The old token is checked on its own.
+
+**Success criterion:** The old token still verifies. Delegation by the new Peer ID throws `Delegator must be the subject of the parent token` when no rotation is supplied. The extended chain fails verification until the old subject's rotation is presented, and then it verifies. The attacker's signature does not make that chain valid.
+
+**Result [MEASURED]:** All criteria held (`priorTokenStillValid`, `delegateWithoutRotationRejected`, `unprovenSuccessorRejected`, `successorChainValid`, and `forgedRotationRejected` are true in `results/experiment-run-canonical.json`, source run `2026-12-09T18-34-15-213Z`).
+
+**Honest reading.** The old token stays valid because its issuer Peer ID still embeds the key that signed it. The rotation is one presented link from the old subject to the new Peer ID. It does not change the node's libp2p Peer ID, and it is not gossiped.
+
 
 ## 7. Limitations and Future Work
 
 ### 7.1 Implemented Limitations
 
 - **Revocation persistence is opt-in.** Scenarios 01–05 leave the registry in process memory, so a restart clears it. A node that sets `revocationStorePath` reloads a JSONL log. Partition heal by republishing that log is implemented and covered by a loopback test. It is **[PLANNED]** as a measured scenario: no result file, no WAN latency, no eclipse result.
-- **No identity continuity.** If a node rotates its keypair, all its issued tokens become unverifiable. Key rotation is an open problem noted in the libp2p specs.
+- **Identity continuity is one presented link.** A new Peer ID continues a chain only when the old subject signs a `peer-rotation` and the verifier is shown it (scenario 10, §6.10). The earlier token still verifies, because the old Peer ID embeds its key. This does not rotate the libp2p Peer ID itself and does not distribute the link.
 - **Single host only.** Experiments run either as five in-process nodes or as five containers on one Docker bridge network. Behaviour at scale (hundreds of nodes, realistic WAN latency) is not measured.
 - **Max 8-hop chains.** This bounds verification cost but may be insufficient for deep organisational hierarchies.
 
@@ -389,7 +399,7 @@ AgentTrust advances the libp2p ecosystem in the following ways:
 
 - I presented **AgentTrust, a lightweight trust protocol for libp2p** that enables autonomous nodes to issue, delegate, verify, and revoke capability tokens without any central authority. 
 
-- The protocol is implemented as a proof-of-concept in JavaScript on Node.js, reproduced in a five-node Docker Compose testnet, and evaluated across nine local experiment scenarios covering delegation depth, revocation propagation, forgery and theft attempts, chain integrity, concurrent revocation, an issuer-local issuance-rate limit, a verifier root-issuer allowlist, transitive issuance by non-root issuers, and Peer ID disclosure on the presented chain. All measured claims in this paper trace to committed result files; everything else is labelled not measured or proposed.
+- The protocol is implemented as a proof-of-concept in JavaScript on Node.js, reproduced in a five-node Docker Compose testnet, and evaluated across ten local experiment scenarios covering delegation depth, revocation propagation, forgery and theft attempts, chain integrity, concurrent revocation, an issuer-local issuance-rate limit, a verifier root-issuer allowlist, transitive issuance by non-root issuers, Peer ID disclosure on the presented chain, and a one-step subject rotation. All measured claims in this paper trace to committed result files; everything else is labelled not measured or proposed.
 - I believe **AgentTrust provides a practical, near-term foundation for Trust-as-infrastructure in the libp2p ecosystem, and a concrete starting point for the deeper open problems of ZK reputation and economic Sybil resistance.**
 
 <div align="center">

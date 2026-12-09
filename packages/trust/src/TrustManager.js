@@ -22,7 +22,7 @@ import {
     verifyToken
   } from './capability.js'
   
-  import { verifyChain, extendChain, summariseChain } from './delegation.js'
+  import { verifyChain, extendChain, summariseChain, verifyPeerRotation } from './delegation.js'
   import { peerIdFromString } from '@libp2p/peer-id'
   import {
     createRevocationRegistry,
@@ -245,16 +245,25 @@ import {
      * @param {number}   [ttlSeconds=1800]
      * @returns {object[]} — extended chain
      */
-    async delegate ({ parentChain, newSubjectPeerId, delegatable = false, ttlSeconds = 1800 }) {
+    async delegate ({ parentChain, newSubjectPeerId, delegatable = false, ttlSeconds = 1800, rotation = null }) {
       const parentToken = parentChain[parentChain.length - 1]
-  
+      let successor = false
+      if (rotation) {
+        const linked = rotation.previousPeerId === parentToken.subject
+          && rotation.nextPeerId === this.peerId
+          && await verifyPeerRotation(rotation)
+        if (!linked) throw new Error('invalid peer rotation')
+        successor = true
+      }
+
       const newToken = await delegateCapability({
         parentToken,
         delegatorPeerId:  this.peerId,
         delegatorKey:     this.privateKey,
         newSubjectPeerId,
         delegatable,
-        ttlSeconds
+        ttlSeconds,
+        successor
       })
   
       const extended = extendChain(parentChain, newToken)
@@ -270,13 +279,14 @@ import {
      * @param {string}   claimedSubject — PeerID of the presenting peer
      * @returns {{ valid: boolean, reason: string, depth: number }}
      */
-    async verify ({ chain, claimedSubject }) {
+    async verify ({ chain, claimedSubject, rotations = [] }) {
       const result = await verifyChain(
         chain,
         claimedSubject,
         (peerId) => this._resolvePublicKey(peerId),
         this.registry.asSet(),
-        this._trustedRootIssuers
+        this._trustedRootIssuers,
+        rotations
       )
       console.log(`[TrustManager:${this._shortId()}] Verify chain from ${claimedSubject.slice(0, 12)}…: ${result.valid ? '✅ VALID' : '❌ INVALID'} — ${result.reason}`)
       return result
