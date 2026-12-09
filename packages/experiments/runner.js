@@ -3,7 +3,7 @@
  * AgentTrust — Experiment orchestrator.
  *
  * Runs scenarios against five agents and writes structured JSON to results/.
- * Local mode runs 01–08. Docker mode keeps 01–05 (issuer-process env and
+ * Local mode runs 01–09. Docker mode keeps 01–05 (issuer-process env and
  * verifier allowlist cannot be toggled mid-suite over HTTP without new routes).
  *
  * Modes (AGENTRUST_MODE):
@@ -33,6 +33,7 @@ import { runScenario05 }            from './scenario-05-concurrent-revocation.js
 import { runScenario06 }            from './scenario-06-issuance-flood.js'
 import { runScenario07 }            from './scenario-07-root-allowlist.js'
 import { runScenario08 }            from './scenario-08-transitive-issuance.js'
+import { runScenario09 }            from './scenario-09-chain-disclosure.js'
 
 const __dirname = dirname(fileURLToPath(import.meta.url))
 
@@ -75,11 +76,12 @@ async function main () {
     ['04: Chain Integrity',         () => runScenario04({ issuer, delegatee, verifier })],
     ['05: Concurrent Revocation',   () => runScenario05({ issuer, delegatee, verifier })]
   ]
-  // Scenarios 06–08 need in-process TrustManager state mid-suite (local only).
+  // Scenarios 06–09 stay local. 06–08 toggle in-process policy; 09 counts disclosed Peer IDs.
   if (mode === 'local') {
     scenarios.push(['06: Issuance Flood', () => runScenario06({ issuer })])
     scenarios.push(['07: Root Allowlist', () => runScenario07({ issuer, delegatee, verifier })])
     scenarios.push(['08: Transitive Issuance', () => runScenario08({ issuer, delegatee, attacker })])
+    scenarios.push(['09: Chain Disclosure', () => runScenario09({ issuer, delegatee, verifier })])
   }
 
   for (const [title, run] of scenarios) {

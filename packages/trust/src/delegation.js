@@ -117,6 +117,26 @@ export function extendChain (existingChain, newToken) {
 }
 
 /**
+ * Peer IDs a verifier sees when the full chain is presented.
+ * Root issuer first, then each new subject. Repeated ids are kept once.
+ * @param {object[]} chain
+ * @returns {string[]}
+ */
+export function peerIdsDisclosedByChain (chain) {
+  const ids = []
+  const seen = new Set()
+  for (const token of chain ?? []) {
+    for (const peerId of [token?.issuer, token?.subject]) {
+      if (typeof peerId === 'string' && !seen.has(peerId)) {
+        seen.add(peerId)
+        ids.push(peerId)
+      }
+    }
+  }
+  return ids
+}
+
+/**
  * Summarise a chain for logging / debugging.
  * Returns a concise human-readable representation without exposing raw signatures.
  *

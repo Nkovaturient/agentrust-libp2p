@@ -19,7 +19,7 @@
 | Transitive issuance | Non-root `issue` requires a trusted-root chain | 08 (local); not stake or PoW |
 | Reputation | Topic reserved §6 | **Not in v0.1** |
 | Identity continuity | — | **Not in v0.1** (key rotation breaks tokens) |
-| Privacy / ZK | §7 | **Not in v0.1** |
+| Privacy / ZK | Disclosure count §6.9; ZK not implemented | 09 (local); not a hiding proof |
 
 **Out of trust boundary:** HTTP endpoints used only to **orchestrate** multi-container experiment runs (issue/delegate/verify/revoke commands). They are not part of the authorization protocol and must not be deployed as a production API.
 

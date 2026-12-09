@@ -363,11 +363,36 @@
       },
       "measuredFromRunId": "2026-12-08T18-09-21-447Z",
       "measuredNodeVersion": "v24.10.0"
+    },
+    {
+      "id": "09-chain-disclosure",
+      "result": {
+        "passed": true,
+        "reason": "depths 1 and 8 verified and each disclosed depth+1 distinct Peer IDs; no proof hides the chain"
+      },
+      "metrics": {
+        "samples": [
+          {
+            "depth": 1,
+            "chainLength": 1,
+            "disclosedPeerIds": 2,
+            "valid": true
+          },
+          {
+            "depth": 8,
+            "chainLength": 8,
+            "disclosedPeerIds": 9,
+            "valid": true
+          }
+        ]
+      },
+      "measuredFromRunId": "2026-12-09T18-21-30-532Z",
+      "measuredNodeVersion": "v24.10.0"
     }
   ],
   "summary": {
-    "total": 8,
-    "passed": 8,
+    "total": 9,
+    "passed": 9,
     "failed": 0,
     "allPassed": true,
     "finishedAt": "2026-10-29T20:27:16.228Z"

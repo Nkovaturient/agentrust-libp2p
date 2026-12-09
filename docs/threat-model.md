@@ -55,6 +55,7 @@ We assume the adversary **cannot**:
 | Concurrent revocations | `scenario-05` | Both IDs in registry before reject |
 | Untrusted root with valid signature | `scenario-07-root-allowlist` | Allowlisted root accepts; stranger root → `untrusted root issuer` |
 | Non-root mint to a stranger | `scenario-08-transitive-issuance` | Stranger and self-signed chain throw `subject lacks trusted capability`; proven subject is issued |
+| Chain disclosure | `scenario-09-chain-disclosure` | Depth *d* shows *d*+1 Peer IDs. Not a ZK proof |
 
 ---
 
@@ -72,7 +73,7 @@ We assume the adversary **cannot**:
 
 2. **Revocation propagation delay** means there is a window between revocation issuance and universal propagation during which a revoked token may be accepted.
 
-3. **No ZK privacy.** A verifier sees the full delegation chain: depth *d* shows the root issuer plus *d* subject PeerIDs when parties are distinct (analytic; scenario 01 records `chainLength`). Privacy-preserving verification is future work. The issuance-rate-limit slice is in `docs/SCENARIO-06-DESIGN.md` / paper §6.6; it is not economic Sybil resistance.
+3. **Chain disclosure is measured; ZK is not.** Scenario 09 records that depth *d* shows *d*+1 distinct Peer IDs (paper §6.9). Privacy-preserving verification is still future work.
 
 4. **Revocation state.** Scenarios 01–05 keep the registry in process memory, so a restart clears it. A node that sets `revocationStorePath` reloads an append-only JSONL log. That log is local state the node already accepted. Other peers still check the signature before recording a republished event. A split longer than GossipSub’s message cache is healed by `syncRevocations` on the same topic, not by the cache. The loopback Jest test checks that path. It does not measure eclipse or WAN delay.
 

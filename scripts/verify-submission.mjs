@@ -29,12 +29,13 @@ const canonical = JSON.parse(readFileSync(canonicalPath, 'utf8'))
 const ids = (canonical.scenarios ?? []).map(s => s.id)
 if (
   canonical.summary?.allPassed !== true
-  || canonical.scenarios?.length !== 8
+  || canonical.scenarios?.length !== 9
   || !ids.includes('06-issuance-flood')
   || !ids.includes('07-root-allowlist')
   || !ids.includes('08-transitive-issuance')
+  || !ids.includes('09-chain-disclosure')
 ) {
-  console.error('[verify] results/experiment-run-canonical.json is missing an 8/8 pass including 06, 07, and 08')
+  console.error('[verify] results/experiment-run-canonical.json is missing a 9/9 pass including 06, 07, 08, and 09')
   process.exit(1)
 }
 
