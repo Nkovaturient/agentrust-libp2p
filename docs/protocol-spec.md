@@ -17,7 +17,7 @@
 | Issuer-local issue rate limit | Outside protocol (env on `issue`) | 06 (local); not economic Sybil |
 | Root-issuer allowlist | Verifier-local policy on `verify` | 07 (local); not a directory |
 | Transitive issuance | Non-root `issue` requires a trusted-root chain | 08 (local); not stake or PoW |
-| Reputation | Topic reserved §6 | **Not in v0.1** |
+| Reputation | Local score after `verify` | 11 (local); topic unused; score does not change verify |
 | Identity continuity | Presented `peer-rotation` for one delegation step | 10 (local); does not rotate the libp2p Peer ID |
 | Privacy / ZK | Disclosure count §6.9; ZK not implemented | 09 (local); not a hiding proof |
 
@@ -180,7 +180,7 @@ This prototype implements **cryptographic Sybil resistance** (forgery is impossi
 | Topic | Purpose |
 |---|---|
 | `/agentrust/1.0.0/revocations` | Broadcast revocation events |
-| `/agentrust/1.0.0/trust-gossip` | Optional: peer reputation observations |
+| `/agentrust/1.0.0/trust-gossip` | Reserved. Scenario 11 keeps the score local and does not publish here |
 
 ---
 

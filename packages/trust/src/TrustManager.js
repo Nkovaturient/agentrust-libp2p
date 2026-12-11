@@ -92,6 +92,8 @@ import {
       this._trustedRootIssuers = null
       // Opt-in transitive issuance. null = issue() does not require a prior chain.
       this._transitiveRoots = null
+      // subject Peer ID → tokenIds this process has verified for that subject.
+      this._capabilityScores = new Map()
     }
   
     // ── Lifecycle ──────────────────────────────────────────────────────────
@@ -290,6 +292,38 @@ import {
       )
       console.log(`[TrustManager:${this._shortId()}] Verify chain from ${claimedSubject.slice(0, 12)}…: ${result.valid ? '✅ VALID' : '❌ INVALID'} — ${result.reason}`)
       return result
+    }
+
+    /**
+     * Count a distinct verified token for this subject. The same token counts once.
+     * An invalid chain throws before the score changes. This score is local and
+     * is not published on /agentrust/1.0.0/trust-gossip.
+     * @param {object} opts
+     * @param {string} opts.subjectPeerId
+     * @param {object[]} opts.chain
+     * @returns {Promise<number>}
+     */
+    async observe ({ subjectPeerId, chain }) {
+      const result = await this.verify({ chain, claimedSubject: subjectPeerId })
+      if (!result.valid) throw new Error('unproven capability')
+      const tokenId = chain[chain.length - 1]?.tokenId
+      if (typeof tokenId !== 'string') throw new Error('unproven capability')
+      let seen = this._capabilityScores.get(subjectPeerId)
+      if (!seen) {
+        seen = new Set()
+        this._capabilityScores.set(subjectPeerId, seen)
+      }
+      seen.add(tokenId)
+      return seen.size
+    }
+
+    /**
+     * Local count of distinct verified token ids for a Peer ID.
+     * @param {string} peerId
+     * @returns {number}
+     */
+    capabilityScore (peerId) {
+      return this._capabilityScores.get(peerId)?.size ?? 0
     }
   
     // ── Revocation ─────────────────────────────────────────────────────────

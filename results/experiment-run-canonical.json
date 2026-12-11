@@ -404,11 +404,26 @@
       },
       "measuredFromRunId": "2026-12-09T18-34-15-213Z",
       "measuredNodeVersion": "v24.10.0"
+    },
+    {
+      "id": "11-capability-score",
+      "result": {
+        "passed": true,
+        "reason": "verifier scored the proven subject once and rejected the stranger with unproven capability"
+      },
+      "metrics": {
+        "provenScore": 1,
+        "repeatScore": 1,
+        "strangerScore": 0,
+        "rejectedReason": "unproven capability"
+      },
+      "measuredFromRunId": "2026-12-11T15-40-49-295Z",
+      "measuredNodeVersion": "v24.10.0"
     }
   ],
   "summary": {
-    "total": 10,
-    "passed": 10,
+    "total": 11,
+    "passed": 11,
     "failed": 0,
     "allPassed": true,
     "finishedAt": "2026-10-29T20:27:16.228Z"

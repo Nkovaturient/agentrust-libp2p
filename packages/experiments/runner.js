@@ -3,7 +3,7 @@
  * AgentTrust — Experiment orchestrator.
  *
  * Runs scenarios against five agents and writes structured JSON to results/.
- * Local mode runs 01–10. Docker mode keeps 01–05 (issuer-process env and
+ * Local mode runs 01–11. Docker mode keeps 01–05 (issuer-process env and
  * verifier allowlist cannot be toggled mid-suite over HTTP without new routes).
  *
  * Modes (AGENTRUST_MODE):
@@ -35,6 +35,7 @@ import { runScenario07 }            from './scenario-07-root-allowlist.js'
 import { runScenario08 }            from './scenario-08-transitive-issuance.js'
 import { runScenario09 }            from './scenario-09-chain-disclosure.js'
 import { runScenario10 }            from './scenario-10-identity-continuity.js'
+import { runScenario11 }            from './scenario-11-capability-score.js'
 
 const __dirname = dirname(fileURLToPath(import.meta.url))
 
@@ -77,13 +78,14 @@ async function main () {
     ['04: Chain Integrity',         () => runScenario04({ issuer, delegatee, verifier })],
     ['05: Concurrent Revocation',   () => runScenario05({ issuer, delegatee, verifier })]
   ]
-  // Scenarios 06–10 stay local.
+  // Scenarios 06–11 stay local.
   if (mode === 'local') {
     scenarios.push(['06: Issuance Flood', () => runScenario06({ issuer })])
     scenarios.push(['07: Root Allowlist', () => runScenario07({ issuer, delegatee, verifier })])
     scenarios.push(['08: Transitive Issuance', () => runScenario08({ issuer, delegatee, attacker })])
     scenarios.push(['09: Chain Disclosure', () => runScenario09({ issuer, delegatee, verifier })])
     scenarios.push(['10: Identity Continuity', () => runScenario10({ issuer, delegatee, verifier, attacker })])
+    scenarios.push(['11: Capability Score', () => runScenario11({ issuer, delegatee, verifier, attacker })])
   }
 
   for (const [title, run] of scenarios) {

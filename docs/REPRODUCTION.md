@@ -2,7 +2,7 @@
 
 HTTP in Docker is lab orchestration only. Trust bytes are signed capability tokens and signed GossipSub revocation events.
 
-Roadmap items that are **not** solved: stake or proof-of-work Sybil cost, shared root-of-trust directories, reputation, libp2p Peer ID rotation, and zero-knowledge proofs. Local scenarios 06–10 are **[MEASURED]** in the canonical JSON. Scenario 10 is one presented subject rotation; the old token still verifies. A JSONL revocation log and a loopback split/heal test exist; scenarios 01–05 still use the in-memory registry. Tracker: `docs/STATUS.md`.
+Roadmap items that are **not** solved: stake or proof-of-work Sybil cost, shared root-of-trust directories, reputation, libp2p Peer ID rotation, and zero-knowledge proofs. Local scenarios 06–11 are **[MEASURED]** in the canonical JSON. Scenario 11 counts verified token ids in one process and does not publish them. A JSONL revocation log and a loopback split/heal test exist; scenarios 01–05 still use the in-memory registry. Tracker: `docs/STATUS.md`.
 
 ## Prerequisites
 
@@ -21,7 +21,7 @@ npm install
 npm run verify
 ```
 
-`npm run verify` runs the unit tests, then one local experiment (`npm test` and `node packages/experiments/runner.js`). Expect 41 tests and ten local `PASS` lines (`01` through `10`). The committed canonical file records scenarios 01–10 (01–05 from the original spine run; 06–10 appended).
+`npm run verify` runs the unit tests, then one local experiment (`npm test` and `node packages/experiments/runner.js`). Expect 42 tests and eleven local `PASS` lines (`01` through `11`). The committed canonical file records scenarios 01–11 (01–05 from the original spine run; 06–11 appended).
 
 Open the committed evidence, not only the new timestamped file:
 
