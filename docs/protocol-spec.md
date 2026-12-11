@@ -20,6 +20,7 @@
 | Reputation | Local score after `verify` | 11 (local); topic unused; score does not change verify |
 | Identity continuity | Presented `peer-rotation` for one delegation step | 10 (local); does not rotate the libp2p Peer ID |
 | Privacy / ZK | o1js two-signature proof §6.13; Ed25519 chains still disclosed | 13 (local). Not a libp2p Peer ID proof |
+| Revocation mesh split | Verifier's only mesh peer is not the issuer | 14 (local loopback); not WAN |
 
 **Out of trust boundary:** HTTP endpoints used only to **orchestrate** multi-container experiment runs (issue/delegate/verify/revoke commands). They are not part of the authorization protocol and must not be deployed as a production API.
 
@@ -156,7 +157,7 @@ GossipSub’s message cache (5 heartbeats, 120 second seen TTL in `@chainsafe/li
 
 ### 4.3 Revocation Timing (Research Question)
 
-Experiments record **wall-clock propagation** until a verifier’s local registry contains the `tokenId` (scenario 02, 05). We report numbers from **local in-process** and **multi-container Docker** runs separately. Docker measures **separate libp2p processes**, not geographic WAN delay. Formal round counts and adversarial eclipse tests are **future work** (see `threat-model.md`).
+Experiments record **wall-clock propagation** until a verifier’s local registry contains the `tokenId` (scenario 02, 05). We report numbers from **local in-process** and **multi-container Docker** runs separately. Docker measures **separate libp2p processes**, not geographic WAN delay. Scenario 14 measures a loopback mesh split. Formal round counts and a peer who drops a received revocation are **future work** (see `threat-model.md`).
 
 ---
 
@@ -187,7 +188,7 @@ This prototype implements **cryptographic Sybil resistance** (forgery is impossi
 ## 7. Limitations and Non-Goals (Honest)
 
 - **Hiding proof is a separate o1js program.** Scenario 13 proves a fixed two-signature Pasta-curve chain and leaves the intermediate key out of the public inputs. `verify` of an Ed25519 chain still requires every Peer ID. The proof is not gossiped.
-- **Persistence is opt-in.** Without `revocationStorePath`, a restart clears the revocation map. With that path, the JSONL log reloads. Scenarios 01–05 do not set the path. Partition heal is specified above and checked by a loopback Jest test; it is not a §6 measurement.
+- **Persistence is opt-in.** Without `revocationStorePath`, a restart clears the revocation map. With that path, the JSONL log reloads. Scenarios 01–05 do not set the path. Scenario 14 measures a loopback split and heal. WAN delay is not measured.
 - **No cross-chain or cross-protocol interoperability.** Tokens are AgentTrust-specific.
 - **Max 8-hop chains.** Deeper chains are rejected to bound verification cost.
 - **No token rotation protocol.** Expiry is enforced but rotation is manual.

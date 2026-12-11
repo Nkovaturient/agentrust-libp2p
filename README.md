@@ -168,10 +168,10 @@ Not new cryptography — **integration**: same keys as Peer ID, revocation on **
 Smallest way to run **separate libp2p processes** and still drive scenarios reproducibly. HTTP is **lab remote control**; trust bytes are signed tokens + gossip revocations. Documented as non-production API.
 
 **What’s implemented?**  
-Trust package, shared experiment harness (`packages/experiments/lib/*`), thirteen local measured scenarios with structured metrics (depth 1–8 + depth 9 rejection, revocation timing, forgery/theft/extension attacks, chain-integrity negatives, concurrent revocation, issuer-local issuance flood, root-issuer allowlist, transitive issuance, chain disclosure, one-step subject rotation, local capability score, redacted-chain rejection, o1js hidden-chain proof), `AGENTRUST_MODE=local|docker` (Docker runs 01–05), a Docker mesh with deterministic testnet identities, 45 unit tests, and a 5-run benchmark feeding paper §6.
+Trust package, shared experiment harness (`packages/experiments/lib/*`), fourteen local measured scenarios with structured metrics (depth 1–8 + depth 9 rejection, revocation timing, forgery/theft/extension attacks, chain-integrity negatives, concurrent revocation, issuer-local issuance flood, root-issuer allowlist, transitive issuance, chain disclosure, one-step subject rotation, local capability score, redacted-chain rejection, o1js hidden-chain proof, loopback revocation mesh split), `AGENTRUST_MODE=local|docker` (Docker runs 01–05), a Docker mesh with deterministic testnet identities, 46 unit tests, and a 5-run benchmark feeding paper §6.
 
 **What must still be researched / proved (not in current plan scope)?**  
-Shared/distributed root-of-trust (scenario 07 is verifier-local only); stake or proof-of-work (scenario 08 only blocks non-root issuers from minting to strangers); eclipse and WAN partition (loopback split/heal reloads a JSONL log and republishes on GossipSub, and is not a measured scenario); peer scoring tied to capabilities; a zero-knowledge proof of an Ed25519 delegation chain (scenario 13 proves a separate two-signature o1js chain); rotating the libp2p Peer ID itself (scenario 10 is one presented subject link). Tracker: `docs/STATUS.md`.
+Shared/distributed root-of-trust (scenario 07 is verifier-local only); stake or proof-of-work (scenario 08 only blocks non-root issuers from minting to strangers); eclipse and WAN delay (scenario 14 is a loopback mesh split, not multi-host delay or a peer dropping a received revocation); peer scoring tied to capabilities; a zero-knowledge proof of an Ed25519 delegation chain (scenario 13 proves a separate two-signature o1js chain); rotating the libp2p Peer ID itself (scenario 10 is one presented subject link). Tracker: `docs/STATUS.md`.
 
 ---
 
@@ -181,8 +181,8 @@ Shared/distributed root-of-trust (scenario 07 is verifier-local only); stake or 
 |-----------|--------|
 | Protocol spec (draft) | ✅ Living doc |
 | Core `TrustManager` + GossipSub revoke | ✅ In repo |
-| Unit tests | ✅ Capability, delegation, Peer ID keys, revocation log, issuance limit, root allowlist, transitive issuance, chain disclosure, subject rotation, capability score, redacted chain, o1js hidden chain, loopback partition (45 tests) |
-| Experiments + JSON metrics | ✅ Thirteen local measured scenarios in canonical JSON; Docker still 01–05 |
+| Unit tests | ✅ Capability, delegation, Peer ID keys, revocation log, issuance limit, root allowlist, transitive issuance, chain disclosure, subject rotation, capability score, redacted chain, o1js hidden chain, revocation mesh split, loopback partition (46 tests) |
+| Experiments + JSON metrics | ✅ Fourteen local measured scenarios in canonical JSON; Docker still 01–05 |
 | Docker distributed mesh + runner | ✅ `docker compose up` runs the suite end to end |
 | Paper | ✍️ Draft — §6 reports measured results from the committed run files |
 

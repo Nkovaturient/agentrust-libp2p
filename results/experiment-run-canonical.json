@@ -453,11 +453,27 @@
       },
       "measuredFromRunId": "2026-12-11T17-31-25-619Z",
       "measuredNodeVersion": "v24.10.0"
+    },
+    {
+      "id": "14-revocation-eclipse",
+      "result": {
+        "passed": true,
+        "reason": "verifier had a mesh peer other than the issuer and still accepted the revoked token; syncRevocations after the issuer joined the mesh made verify reject it; loopback, not WAN"
+      },
+      "metrics": {
+        "verifierHadMeshPeer": true,
+        "issuerInVerifierMesh": false,
+        "acceptedWhileEclipsed": true,
+        "published": 1,
+        "rejectedAfterSync": true
+      },
+      "measuredFromRunId": "2026-12-11T18-35-27-361Z",
+      "measuredNodeVersion": "v24.10.0"
     }
   ],
   "summary": {
-    "total": 13,
-    "passed": 13,
+    "total": 14,
+    "passed": 14,
     "failed": 0,
     "allPassed": true,
     "finishedAt": "2026-10-29T20:27:16.228Z"

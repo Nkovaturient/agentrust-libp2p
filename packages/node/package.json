@@ -9,6 +9,7 @@
         "./createNode": "./src/createNode.js",
         "./identity": "./src/identity.js",
         "./nodeStatus": "./src/nodeStatus.js",
+        "./revocationEclipse": "./src/revocationEclipse.js",
         "./roles/bootstrap": "./src/roles/bootstrap.js",
         "./roles/issuer": "./src/roles/issuer.js",
         "./roles/delegatee": "./src/roles/delegatee.js",

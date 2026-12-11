@@ -8,3 +8,5 @@ results/*.json
 .DS_Store
 dist/
 packages/trust/.zk-cache/
+docs/STATUS.md
+docs/SCENARIO-06-DESIGN.md

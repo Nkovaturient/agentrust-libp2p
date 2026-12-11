@@ -49,14 +49,15 @@ We assume the adversary **cannot**:
 | Token forgery | `scenario-03-sybil-probe` | Signature verification rejects — PASS |
 | Revoked token replay | `scenario-02-revocation-timing` | Revocation registry blocks — PASS |
 | Delegation forgery (non-delegatable token re-used) | `scenario-03-sybil-probe` | Chain check rejects — PASS |
-| Sybil eclipse of revocation broadcast | Not in v0.1 test suite | Documented gap — GossipSub ≠ guaranteed delivery |
-| Revocation during a loopback split, then heal after issuer restart | `packages/node/test/revocation-partition.test.js` | Registries converge after `syncRevocations`. Not a scenario row, not WAN, not eclipse |
+| Sybil eclipse of revocation broadcast | `scenario-14-revocation-eclipse` | The other mesh peer is not the issuer, so it never has the event to drop. Not WAN |
+| Revocation during a loopback split, then heal after issuer restart | `packages/node/test/revocation-partition.test.js` | Restart-from-JSONL Jest. Scenario 14 is the measured mesh split and does not restart the issuer |
 | Broken chain linkage / wrong parent | `scenario-04` | `verifyChain` rejects — PASS |
 | Concurrent revocations | `scenario-05` | Both IDs in registry before reject |
 | Untrusted root with valid signature | `scenario-07-root-allowlist` | Allowlisted root accepts; stranger root → `untrusted root issuer` |
 | Non-root mint to a stranger | `scenario-08-transitive-issuance` | Stranger and self-signed chain throw `subject lacks trusted capability`; proven subject is issued |
 | Chain disclosure | `scenario-09-chain-disclosure` | Depth *d* shows *d*+1 Peer IDs |
 | Hidden chain proof | `scenario-13-zk-chain` | o1js accepts a two-signature chain and omits the intermediate key. Not an Ed25519 Peer ID proof |
+| Revocation mesh split | `scenario-14-revocation-eclipse` | Verifier has a mesh peer who is not the issuer and still accepts; sync then rejects. Loopback, not WAN |
 
 ---
 
@@ -72,7 +73,7 @@ We assume the adversary **cannot**:
 
 1. **Economic Sybil resistance** (staking, PoW) is not implemented. An opt-in issuer-local `issue()` rate limit (`AGENTRUST_ISSUE_LIMIT` / `AGENTRUST_ISSUE_WINDOW_MS`) is a measured negative test of in-process policy only (`scenario-06-issuance-flood`, paper §6.6). An attacker can still generate unlimited PeerIDs and request legitimate capabilities when the limit is off.
 
-2. **Revocation propagation delay** means there is a window between revocation issuance and universal propagation during which a revoked token may be accepted.
+2. **Revocation propagation delay** means there is a window between revocation issuance and universal propagation during which a revoked token may be accepted. Scenario 14 measures that window on loopback when the verifier's mesh peer is not the issuer (paper §6.14). WAN delay is not measured.
 
 3. **Ed25519 chains are still fully disclosed.** Scenario 09 records that depth *d* shows *d*+1 distinct Peer IDs (paper §6.9). Scenario 12 rejects a redacted Ed25519 chain. Scenario 13 is an o1js proof for a different two-signature chain (paper §6.13). It does not prove those Peer IDs.
 

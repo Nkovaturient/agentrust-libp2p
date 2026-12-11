@@ -2,7 +2,7 @@
 
 HTTP in Docker is lab orchestration only. Trust bytes are signed capability tokens and signed GossipSub revocation events.
 
-Roadmap items that are **not** solved: stake or proof-of-work Sybil cost, shared root-of-trust directories, gossiped reputation, libp2p Peer ID rotation, and a zero-knowledge proof of an Ed25519 chain. Local scenarios 06–13 are **[MEASURED]** in the canonical JSON. Scenario 12 rejects a redacted Ed25519 chain. Scenario 13 is an o1js proof of a separate two-signature chain. A JSONL revocation log and a loopback split/heal test exist; scenarios 01–05 still use the in-memory registry. Tracker: `docs/STATUS.md`.
+Roadmap items that are **not** solved: stake or proof-of-work Sybil cost, shared root-of-trust directories, gossiped reputation, libp2p Peer ID rotation, a zero-knowledge proof of an Ed25519 chain, and WAN revocation delay. Local scenarios 06–14 are **[MEASURED]** in the canonical JSON. Scenario 12 rejects a redacted Ed25519 chain. Scenario 13 is an o1js proof of a separate two-signature chain. Scenario 14 is a loopback mesh split, not a WAN delay. A JSONL revocation log and a loopback split/heal test exist; scenarios 01–05 still use the in-memory registry. Tracker: `docs/STATUS.md`.
 
 ## Prerequisites
 
@@ -21,7 +21,7 @@ npm install
 npm run verify
 ```
 
-`npm run verify` runs the unit tests, then one local experiment (`npm test` and `node packages/experiments/runner.js`). Expect 45 tests and thirteen local `PASS` lines (`01` through `13`). The committed canonical file records scenarios 01–13 (01–05 from the original spine run; 06–13 appended).
+`npm run verify` runs the unit tests, then one local experiment (`npm test` and `node packages/experiments/runner.js`). Expect 46 tests and fourteen local `PASS` lines (`01` through `14`). The committed canonical file records scenarios 01–14 (01–05 from the original spine run; 06–14 appended).
 
 Open the committed evidence, not only the new timestamped file:
 
