@@ -19,7 +19,7 @@
 | Transitive issuance | Non-root `issue` requires a trusted-root chain | 08 (local); not stake or PoW |
 | Reputation | Local score after `verify` | 11 (local); topic unused; score does not change verify |
 | Identity continuity | Presented `peer-rotation` for one delegation step | 10 (local); does not rotate the libp2p Peer ID |
-| Privacy / ZK | Disclosure count §6.9; redaction rejected §6.12 | 09 and 12 (local); no ZK proof system |
+| Privacy / ZK | o1js two-signature proof §6.13; Ed25519 chains still disclosed | 13 (local). Not a libp2p Peer ID proof |
 
 **Out of trust boundary:** HTTP endpoints used only to **orchestrate** multi-container experiment runs (issue/delegate/verify/revoke commands). They are not part of the authorization protocol and must not be deployed as a production API.
 
@@ -186,7 +186,7 @@ This prototype implements **cryptographic Sybil resistance** (forgery is impossi
 
 ## 7. Limitations and Non-Goals (Honest)
 
-- **No zero-knowledge proofs in this prototype.** ZK-based reputation (hiding the trust chain while proving membership) is a design goal described in the paper's Future Work section. It is not implemented.
+- **Hiding proof is a separate o1js program.** Scenario 13 proves a fixed two-signature Pasta-curve chain and leaves the intermediate key out of the public inputs. `verify` of an Ed25519 chain still requires every Peer ID. The proof is not gossiped.
 - **Persistence is opt-in.** Without `revocationStorePath`, a restart clears the revocation map. With that path, the JSONL log reloads. Scenarios 01–05 do not set the path. Partition heal is specified above and checked by a loopback Jest test; it is not a §6 measurement.
 - **No cross-chain or cross-protocol interoperability.** Tokens are AgentTrust-specific.
 - **Max 8-hop chains.** Deeper chains are rejected to bound verification cost.

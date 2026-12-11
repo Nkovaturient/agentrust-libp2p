@@ -435,11 +435,29 @@
       },
       "measuredFromRunId": "2026-12-11T17-20-12-840Z",
       "measuredNodeVersion": "v24.10.0"
+    },
+    {
+      "id": "13-zk-chain",
+      "result": {
+        "passed": true,
+        "reason": "o1js accepted a two-signature chain, hid the intermediate key, and rejected a revoked token, an unlisted root, and a tampered proof"
+      },
+      "metrics": {
+        "validAccepted": true,
+        "middleHidden": true,
+        "subjectDisclosed": true,
+        "rootDisclosed": true,
+        "revokedRejected": true,
+        "untrustedRootRejected": true,
+        "tamperedRejected": true
+      },
+      "measuredFromRunId": "2026-12-11T17-31-25-619Z",
+      "measuredNodeVersion": "v24.10.0"
     }
   ],
   "summary": {
-    "total": 12,
-    "passed": 12,
+    "total": 13,
+    "passed": 13,
     "failed": 0,
     "allPassed": true,
     "finishedAt": "2026-10-29T20:27:16.228Z"

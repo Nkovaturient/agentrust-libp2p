@@ -4,7 +4,7 @@
 **Track:** Track 4 — Agentic Trust Structures  
 **Submission:** Libp2p2035: Resilient Networking Research Track · Devcon 8 Mumbai 2026  
 **Repo:** https://github.com/Nkovaturient/agentrust-libp2p  
-**Status:** Draft — PoC, five measured scenarios, and Docker testnet are in the repo; reputation, economic Sybil resistance, and zero-knowledge proofs are design-only  
+**Status:** Draft — thirteen local measured scenarios and the Docker testnet (01–05) are in the repo. §6.13 is a fixed two-signature o1js proof. Proofs of libp2p Ed25519 chains, gossiped reputation, and economic Sybil resistance are not measured.  
 
 <img width="2172" height="724" alt="ChatGPT Image Oct 27, 2026, 04_49_40 PM" src="https://github.com/user-attachments/assets/01fb231c-4ee2-4aeb-8d8d-57cf4a8550d9" />
 
@@ -21,10 +21,10 @@ Existing libp2p infrastructure provides strong *identity* (via Ed25519 PeerIDs a
 
 - I present **AgentTrust**, a lightweight trust layer for libp2p that introduces signed capability tokens, transitive delegation chains, gossip-propagated revocation, and cryptographic Sybil resistance — all built exclusively on primitives already present in the js-libp2p stack. 
 
-  - We describe the protocol design, implement a proof-of-concept in JavaScript on Node.js, and evaluate it across twelve local experiment scenarios on a five-node mesh (Docker Compose still runs the original five). 
+  - We describe the protocol design, implement a proof-of-concept in JavaScript on Node.js, and evaluate it across thirteen local experiment scenarios on a five-node mesh (Docker Compose still runs the original five). 
   - In my measurements, delegation chains of depth 1 to 8 verify at roughly 0.05 ms per token while the verifier holds no connection to the issuer, and depth 9 is rejected; revocations reach a verifier in a few milliseconds on a single host; and the three forgery, chain-theft, and non-delegatable-extension attempts we ran were all rejected. 
   - The experiments also exposed a missing parent-link check in chain verification, which is now fixed. 
-  - We identify economic Sybil resistance, reputation, identity continuity, and zero-knowledge reputation as open problems aligned with libp2p’s own security guidance (authorization and Sybil mitigations live above the transport layer [libp2pSec]). 
+  - We identify economic Sybil resistance, gossiped reputation, libp2p Peer ID rotation, and zero-knowledge proofs of Ed25519 delegation chains as open problems aligned with libp2p’s own security guidance (authorization and Sybil mitigations live above the transport layer [libp2pSec]). 
   
 - Track 4 scope for this submission: **capabilities, delegated chains, verifiable authorization, gossip revocation, and cryptographic forgery resistance** — not a full eight-pillar trust stack in one PoC.
 
@@ -42,8 +42,8 @@ Prior work on decentralised authorisation (UCAN [UCAN2023], capability-based sec
 2. A delegation chain format that allows any node to verify a transitive grant without contacting the original issuer (§3).
 3. A GossipSub-based revocation mechanism with measured propagation characteristics (§4, §6).
 4. A proof-of-concept implementation in JavaScript on Node.js with a five-node Docker Compose testnet (§5).
-5. Five reproducible experiment scenarios covering delegation, revocation, and Sybil resistance (§6).
-6. An honest analysis of limitations and future directions, including zero-knowledge reputation (§7).
+5. Thirteen local experiment scenarios (§6). Docker still runs the original five.
+6. An honest account of what is not proved: the measured hiding proof (§6.13) does not cover a libp2p Ed25519 chain (§7).
 
 
 ## 2. Related Work
@@ -170,10 +170,10 @@ Each libp2p node instantiates a single `TrustManager`, which wraps:
 | `revocation.js` | ✅ Complete | Registry, optional JSONL log, GossipSub broadcast/subscribe, republish on heal |
 | `TrustManager.js` | ✅ Complete | Unified facade |
 | `createNode.js` | ✅ Complete | libp2p node factory |
-| Experiment runner | ✅ Complete | 5 scenarios, structured JSON metrics, `local` and `docker` modes |
+| Experiment runner | ✅ Complete | Local scenarios 01–13; Docker 01–05 |
 | Docker Compose testnet | ✅ Complete | `docker compose up` builds the image, forms the mesh, runs 5/5 scenarios (01–05), writes results to the host |
-| Unit tests | ✅ Complete | 34 tests: capability, delegation, embedded Peer ID keys, JSONL revocation log, loopback partition heal |
-| ZK reputation | 📄 Design only | See §7 — not implemented |
+| Unit tests | ✅ Complete | 45 tests |
+| ZK hiding proof | ✅ Measured §6.13 | o1js; two Pasta-curve signatures; not an Ed25519 Peer ID chain |
 
 ### 5.3 Repository
 
@@ -203,7 +203,7 @@ npm run experiment:bench    # 5 runs, writes results/bench-summary.json
 
 ## 6. Experiments and Evaluation
 
-> **Note:** Every number in this section is **[MEASURED]** and comes from a committed results file: `results/experiment-run-canonical.json` (scenarios 01–05: local mesh, run `2026-10-29T20-27-16-041Z`, Node v24.10.0; scenario 06 appended from `2026-12-04T20-14-33-766Z`; scenario 07 appended from `2026-12-07T18-35-51-826Z`; scenario 08 appended from `2026-12-08T18-09-21-447Z`; scenario 09 appended from `2026-12-09T18-21-30-532Z`; scenario 10 appended from `2026-12-09T18-34-15-213Z`; scenario 11 appended from `2026-12-11T15-40-49-295Z`; scenario 12 appended from `2026-12-11T17-20-12-840Z`, same Node), `results/bench-summary.json` (median, with min–max, over 5 consecutive local runs; raw files in `results/bench/`), and `results/experiment-run-canonical-docker.json` (Docker testnet, run `2026-10-26T14-20-08-270Z`, Node v22.23.4; scenarios 01–05 only). Statements that no run backs are labelled **[NOT MEASURED]**.
+> **Note:** Every number in this section is **[MEASURED]** and comes from a committed results file: `results/experiment-run-canonical.json` (scenarios 01–05: local mesh, run `2026-10-29T20-27-16-041Z`, Node v24.10.0; scenario 06 appended from `2026-12-04T20-14-33-766Z`; scenario 07 appended from `2026-12-07T18-35-51-826Z`; scenario 08 appended from `2026-12-08T18-09-21-447Z`; scenario 09 appended from `2026-12-09T18-21-30-532Z`; scenario 10 appended from `2026-12-09T18-34-15-213Z`; scenario 11 appended from `2026-12-11T15-40-49-295Z`; scenario 12 appended from `2026-12-11T17-20-12-840Z`; scenario 13 appended from `2026-12-11T17-31-25-619Z`, same Node), `results/bench-summary.json` (median, with min–max, over 5 consecutive local runs; raw files in `results/bench/`), and `results/experiment-run-canonical-docker.json` (Docker testnet, run `2026-10-26T14-20-08-270Z`, Node v22.23.4; scenarios 01–05 only). Statements that no run backs are labelled **[NOT MEASURED]**.
 
 **Method.** Five agents (bootstrap, issuer, delegatee, verifier, attacker) connect to the bootstrap node in a star topology. A scenario starts only after the revocation topic mesh has formed (the bootstrap node sees four connected peers, four subscribers and four mesh peers). In *local* mode the five libp2p nodes run in one OS process on 127.0.0.1. In *Docker* mode they run in five containers on one bridge network, and the runner drives them through an HTTP control API used only for orchestration; tokens and revocations still travel as signed tokens and GossipSub messages. Times come from `performance.now()`.
 
@@ -368,6 +368,16 @@ The canonical local run (1.78 ms) sits inside the five-run range (1.59–3.08 ms
 
 **Honest reading.** This shows that verification requires the signed Peer IDs. It is not a zero-knowledge proof, and no proof system was added.
 
+### 6.13 Scenario 13 — Hidden Chain Proof
+
+**Setup:** A two-signature chain is signed with o1js Pasta-curve keys: a root key signs a token to an intermediate key, and that key signs a token to the subject. The verifier receives an o1js proof whose public inputs are the root key, the subject key, the action, and two revocation slots. The intermediate key and both signatures are private inputs. The libp2p mesh is only present so the scenario runs with the other local scenarios. Its Ed25519 Peer IDs are not inputs to the proof.
+
+**Success criterion:** The proof verifies for the listed root. The intermediate key is absent from the public inputs, and the root and subject keys are present. Proving fails with `revoked token` when the first token id is a public revocation slot. A proof under a different root fails the verifier's allowlist. A flipped proof byte is rejected.
+
+**Result [MEASURED]:** All criteria held (`validAccepted: true`, `middleHidden: true`, `subjectDisclosed: true`, `rootDisclosed: true`, `revokedRejected: true`, `untrustedRootRejected: true`, `tamperedRejected: true` in `results/experiment-run-canonical.json`, source run `2026-12-11T17-31-25-619Z`).
+
+**Honest reading.** This is a real o1js proof for one fixed chain shape. It does not prove a libp2p Ed25519 capability chain, it does not hide the root or the subject, and it does not cover a longer chain. The Ed25519 path in `verify` is unchanged and still requires every Peer ID (scenario 12).
+
 
 ## 7. Limitations and Future Work
 
@@ -393,7 +403,7 @@ AgentTrust provides cryptographic Sybil resistance (you cannot forge tokens for 
 
 **Disclosure [MEASURED in §6.9].** Verification hands the verifier the full chain. A chain of depth *d* with distinct parties discloses the root issuer plus *d* subject Peer IDs (*d*+1). Scenario 09 records that count for depths 1 and 8 (2 and 9 Peer IDs).
 
-**Zero-knowledge reputation (not implemented).** Scenario 12 (§6.12) shows that replacing an intermediate Peer ID, or presenting only the tail token, makes verification fail. A hiding proof would have to show a valid unrevoked chain ending at the prover without those Peer IDs. No such proof system is in this prototype. No ZK claim is made.
+**Hiding proof [MEASURED in §6.13].** An o1js proof can show a two-signature Pasta-curve chain, a clear revocation check, and a listed root without putting the intermediate key in the public inputs. It does not prove an Ed25519 libp2p delegation chain, and `verify` still requires those Peer IDs (scenario 12).
 
 ### 7.4 Revocation Completeness
 
@@ -405,7 +415,7 @@ GossipSub provides probabilistic eventual delivery, not guaranteed delivery. An 
 AgentTrust advances the libp2p ecosystem in the following ways:
 
 - **Trust layer**: fills the gap between libp2p's identity (who you are) and authorisation (what you may do), enabling agentic deployments where nodes act autonomously on behalf of delegating entities.
-- **No new infrastructure**: reuses Ed25519 keys, Noise protocol, and GossipSub already present in every libp2p node. Zero additional dependencies for the trust primitive itself.
+- **No new infrastructure for the Ed25519 token path**: reuses Ed25519 keys, Noise protocol, and GossipSub already present in every libp2p node. The hiding proof in §6.13 adds o1js and does not verify those tokens.
 - **Revocation via gossip**: integrates token invalidation with the existing mesh broadcast infrastructure, making revocation a first-class citizen of the P2P fabric rather than a centralised side-channel.
 - **Open research problems surfaced**: ZK reputation, economic Sybil resistance, and identity continuity are clearly identified and framed as concrete future research targets for the libp2p community.
 
@@ -414,7 +424,7 @@ AgentTrust advances the libp2p ecosystem in the following ways:
 
 - I presented **AgentTrust, a lightweight trust protocol for libp2p** that enables autonomous nodes to issue, delegate, verify, and revoke capability tokens without any central authority. 
 
-- The protocol is implemented as a proof-of-concept in JavaScript on Node.js, reproduced in a five-node Docker Compose testnet, and evaluated across twelve local experiment scenarios covering delegation depth, revocation propagation, forgery and theft attempts, chain integrity, concurrent revocation, an issuer-local issuance-rate limit, a verifier root-issuer allowlist, transitive issuance by non-root issuers, Peer ID disclosure on the presented chain, a one-step subject rotation, a local capability score, and rejection of a chain whose intermediate Peer ID was removed. No zero-knowledge proof is included. All measured claims in this paper trace to committed result files; everything else is labelled not measured or proposed.
+- The protocol is implemented as a proof-of-concept in JavaScript on Node.js, reproduced in a five-node Docker Compose testnet, and evaluated across thirteen local experiment scenarios covering delegation depth, revocation propagation, forgery and theft attempts, chain integrity, concurrent revocation, an issuer-local issuance-rate limit, a verifier root-issuer allowlist, transitive issuance by non-root issuers, Peer ID disclosure on the presented chain, a one-step subject rotation, a local capability score, and rejection of a chain whose intermediate Peer ID was removed. §6.13 records an o1js proof of a separate two-signature Pasta-curve chain. That proof does not cover the Ed25519 tokens. All measured claims in this paper trace to committed result files; everything else is labelled not measured or proposed.
 - I believe **AgentTrust provides a practical, near-term foundation for Trust-as-infrastructure in the libp2p ecosystem, and a concrete starting point for the deeper open problems of ZK reputation and economic Sybil resistance.**
 
 <div align="center">

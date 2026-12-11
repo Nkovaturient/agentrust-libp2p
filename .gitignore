@@ -7,3 +7,4 @@ results/*.json
 *.local
 .DS_Store
 dist/
+packages/trust/.zk-cache/

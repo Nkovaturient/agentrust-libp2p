@@ -90,7 +90,7 @@ We are **not** claiming a full “trust stack” yet. Gossiped reputation, priva
 | Sybil resistance | Crypto only (`sybil.js`, scenario 03) | Forgery / theft / non-delegatable extension — **not** unlimited fresh Peer IDs |
 | Reputation | Local score after a verified chain | Scenario 11: one point per token; stranger score stays 0. Gossip topic is unused |
 | Identity continuity | Not implemented | Key rotation breaks old tokens — documented limitation |
-| Privacy | Disclosure count only (no ZK) | Depth *d* shows *d*+1 Peer IDs — scenario 09. Scenario 12 rejects a hidden intermediate. No ZK proof |
+| Privacy | Ed25519 disclosure; separate o1js proof | Scenario 09 counts Peer IDs. Scenario 12 rejects a hidden Peer ID. Scenario 13 proves a two-signature Pasta-curve chain and hides the intermediate key |
 
 **Execution modes (`AGENTRUST_MODE`):**
 
@@ -168,10 +168,10 @@ Not new cryptography — **integration**: same keys as Peer ID, revocation on **
 Smallest way to run **separate libp2p processes** and still drive scenarios reproducibly. HTTP is **lab remote control**; trust bytes are signed tokens + gossip revocations. Documented as non-production API.
 
 **What’s implemented?**  
-Trust package, shared experiment harness (`packages/experiments/lib/*`), twelve local measured scenarios with structured metrics (depth 1–8 + depth 9 rejection, revocation timing, forgery/theft/extension attacks, chain-integrity negatives, concurrent revocation, issuer-local issuance flood, root-issuer allowlist, transitive issuance, chain disclosure, one-step subject rotation, local capability score, redacted-chain rejection), `AGENTRUST_MODE=local|docker` (Docker runs 01–05), a Docker mesh with deterministic testnet identities, 43 unit tests, and a 5-run benchmark feeding paper §6.
+Trust package, shared experiment harness (`packages/experiments/lib/*`), thirteen local measured scenarios with structured metrics (depth 1–8 + depth 9 rejection, revocation timing, forgery/theft/extension attacks, chain-integrity negatives, concurrent revocation, issuer-local issuance flood, root-issuer allowlist, transitive issuance, chain disclosure, one-step subject rotation, local capability score, redacted-chain rejection, o1js hidden-chain proof), `AGENTRUST_MODE=local|docker` (Docker runs 01–05), a Docker mesh with deterministic testnet identities, 45 unit tests, and a 5-run benchmark feeding paper §6.
 
 **What must still be researched / proved (not in current plan scope)?**  
-Shared/distributed root-of-trust (scenario 07 is verifier-local only); stake or proof-of-work (scenario 08 only blocks non-root issuers from minting to strangers); eclipse and WAN partition (loopback split/heal reloads a JSONL log and republishes on GossipSub, and is not a measured scenario); peer scoring tied to capabilities; ZK “valid chain + not revoked” without revealing intermediates; rotating the libp2p Peer ID itself (scenario 10 is one presented subject link). Tracker: `docs/STATUS.md`.
+Shared/distributed root-of-trust (scenario 07 is verifier-local only); stake or proof-of-work (scenario 08 only blocks non-root issuers from minting to strangers); eclipse and WAN partition (loopback split/heal reloads a JSONL log and republishes on GossipSub, and is not a measured scenario); peer scoring tied to capabilities; a zero-knowledge proof of an Ed25519 delegation chain (scenario 13 proves a separate two-signature o1js chain); rotating the libp2p Peer ID itself (scenario 10 is one presented subject link). Tracker: `docs/STATUS.md`.
 
 ---
 
@@ -181,8 +181,8 @@ Shared/distributed root-of-trust (scenario 07 is verifier-local only); stake or 
 |-----------|--------|
 | Protocol spec (draft) | ✅ Living doc |
 | Core `TrustManager` + GossipSub revoke | ✅ In repo |
-| Unit tests | ✅ Capability, delegation, Peer ID keys, revocation log, issuance limit, root allowlist, transitive issuance, chain disclosure, subject rotation, capability score, redacted chain, loopback partition (43 tests) |
-| Experiments + JSON metrics | ✅ Twelve local measured scenarios in canonical JSON; Docker still 01–05 |
+| Unit tests | ✅ Capability, delegation, Peer ID keys, revocation log, issuance limit, root allowlist, transitive issuance, chain disclosure, subject rotation, capability score, redacted chain, o1js hidden chain, loopback partition (45 tests) |
+| Experiments + JSON metrics | ✅ Thirteen local measured scenarios in canonical JSON; Docker still 01–05 |
 | Docker distributed mesh + runner | ✅ `docker compose up` runs the suite end to end |
 | Paper | ✍️ Draft — §6 reports measured results from the committed run files |
 
