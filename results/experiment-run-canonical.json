@@ -419,11 +419,27 @@
       },
       "measuredFromRunId": "2026-12-11T15-40-49-295Z",
       "measuredNodeVersion": "v24.10.0"
+    },
+    {
+      "id": "12-redacted-chain",
+      "result": {
+        "passed": true,
+        "reason": "full chain verified; hiding the intermediate Peer ID and presenting only the tail were both rejected; no zero-knowledge proof was checked"
+      },
+      "metrics": {
+        "fullValid": true,
+        "redactedRejected": true,
+        "tailOnlyRejected": true,
+        "redactedReason": "Token at index 0: Invalid signature on token 0e519366-b8e3-43ab-9f2b-8aeb29efb246",
+        "tailOnlyReason": "First token in chain must be a root token (parentTokenId: null)"
+      },
+      "measuredFromRunId": "2026-12-11T17-20-12-840Z",
+      "measuredNodeVersion": "v24.10.0"
     }
   ],
   "summary": {
-    "total": 11,
-    "passed": 11,
+    "total": 12,
+    "passed": 12,
     "failed": 0,
     "allPassed": true,
     "finishedAt": "2026-10-29T20:27:16.228Z"
