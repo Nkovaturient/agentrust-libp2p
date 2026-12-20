@@ -73,9 +73,11 @@ export async function issueCapability ({
   issuerKey,
   subjectPeerId,
   action,
-  scope        = null,
-  delegatable  = true,
-  ttlSeconds   = 3600
+  scope         = null,
+  delegatable   = true,
+  ttlSeconds    = 3600,
+  workNonce     = null,
+  workChallenge = null
 }) {
   const now       = new Date()
   const expiresAt = new Date(now.getTime() + ttlSeconds * 1000)
@@ -92,6 +94,8 @@ export async function issueCapability ({
     delegatable,
     parentTokenId: null   // root token has no parent
   }
+  if (workNonce != null) token.workNonce = workNonce
+  if (workChallenge != null) token.workChallenge = workChallenge
 
   token.signature = await signToken(token, issuerKey)
   return token

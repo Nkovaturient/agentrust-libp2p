@@ -21,6 +21,7 @@
 | Identity continuity | Presented `peer-rotation` for one delegation step | 10 (local); does not rotate the libp2p Peer ID |
 | Privacy / ZK | o1js two-signature proof §6.13; Ed25519 chains still disclosed | 13 (local). Not a libp2p Peer ID proof |
 | Revocation mesh split | Verifier's only mesh peer is not the issuer | 14 (local loopback); not WAN |
+| Issuance work | Short-lived challenge + subject/issuer-bound nonce on root mint | 15 (local); CPU cost, not stake |
 
 **Out of trust boundary:** HTTP endpoints used only to **orchestrate** multi-container experiment runs (issue/delegate/verify/revoke commands). They are not part of the authorization protocol and must not be deployed as a production API.
 

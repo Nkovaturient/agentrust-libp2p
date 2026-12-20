@@ -10,6 +10,7 @@
  */
 
 import { verifyToken, signToken, verifySignature } from './capability.js'
+import { hashMeetsWork } from './work.js'
 import { peerIdFromString } from '@libp2p/peer-id'
 
 // Maximum chain depth — keeps verification cost bounded
@@ -24,9 +25,10 @@ const MAX_CHAIN_DEPTH = 8
  * @param {Set}       revocationSet   — set of revoked tokenIds
  * @param {Set|null}  [trustedRoots]  — when set, root issuer must be in this set
  * @param {object[]}  [rotations]     — signed previousPeerId → nextPeerId links
+ * @param {number|null} [workBits]    — when set, root token must meet issuance work
  * @returns {{ valid: boolean, reason: string, depth: number }}
  */
-export async function verifyChain (chain, claimedSubject, getPublicKey, revocationSet, trustedRoots = null, rotations = []) {
+export async function verifyChain (chain, claimedSubject, getPublicKey, revocationSet, trustedRoots = null, rotations = [], workBits = null) {
   if (!chain || chain.length === 0) {
     return { valid: false, reason: 'Empty chain', depth: 0 }
   }
@@ -56,6 +58,21 @@ export async function verifyChain (chain, claimedSubject, getPublicKey, revocati
     // After the root signature verifies, optional policy: which Peer ID may be a root.
     if (i === 0 && trustedRoots && !trustedRoots.has(token.issuer)) {
       return { valid: false, reason: 'untrusted root issuer', depth: chain.length }
+    }
+
+    // After the root signature verifies, optional issuance-work binding.
+    if (i === 0 && workBits != null) {
+      const ok = hashMeetsWork({
+        issuerPeerId: token.issuer,
+        subjectPeerId: token.subject,
+        action: token.action,
+        challenge: token.workChallenge,
+        nonce: token.workNonce,
+        bits: workBits
+      })
+      if (!ok) {
+        return { valid: false, reason: 'issuance work invalid', depth: chain.length }
+      }
     }
 
     // Chain linkage: issuer is the previous subject, or a signed successor of that subject.

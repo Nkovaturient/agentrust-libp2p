@@ -469,11 +469,29 @@
       },
       "measuredFromRunId": "2026-12-11T18-35-27-361Z",
       "measuredNodeVersion": "v24.10.0"
+    },
+    {
+      "id": "15-issuance-work",
+      "result": {
+        "passed": true,
+        "reason": "issuer required a live subject-and-issuer-bound challenge before signing; missing, wrong-subject, stale, and wrong-issuer work were rejected; verify rejected a token without work when the policy was on; 8 bits is a smoke-test constant, not economic Sybil resistance"
+      },
+      "metrics": {
+        "missingRejected": true,
+        "wrongSubjectRejected": true,
+        "staleChallengeRejected": true,
+        "wrongIssuerRejected": true,
+        "validAccepted": true,
+        "verifierRejectedNoWork": true,
+        "workBits": 8
+      },
+      "measuredFromRunId": "2026-12-20T17-05-53-790Z",
+      "measuredNodeVersion": "v24.10.0"
     }
   ],
   "summary": {
-    "total": 14,
-    "passed": 14,
+    "total": 15,
+    "passed": 15,
     "failed": 0,
     "allPassed": true,
     "finishedAt": "2026-10-29T20:27:16.228Z"

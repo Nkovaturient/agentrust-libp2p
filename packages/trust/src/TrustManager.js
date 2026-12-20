@@ -21,7 +21,7 @@ import {
     delegateCapability,
     verifyToken
   } from './capability.js'
-  
+
   import { verifyChain, extendChain, summariseChain, verifyPeerRotation } from './delegation.js'
   import { peerIdFromString } from '@libp2p/peer-id'
   import {
@@ -32,6 +32,12 @@ import {
     subscribeToRevocations,
     REVOCATION_TOPIC
   } from './revocation.js'
+  import {
+    hashMeetsWork,
+    randomWorkChallenge,
+    readIssueWorkBits,
+    readIssueWorkChallengeMs
+  } from './work.js'
 
   const REVOCATION_SYNC_DELAYS_MS = [0, 500, 1500, 3000]
   const DEFAULT_ISSUE_WINDOW_MS = 60_000
@@ -68,7 +74,7 @@ import {
     if (!Number.isFinite(windowMs) || windowMs <= 0) return null
     return { limit, windowMs }
   }
-  
+
   export class TrustManager {
     /**
      * @param {object} opts
@@ -82,7 +88,7 @@ import {
       this.privateKey = privateKey
       this.libp2p     = libp2p
       this.registry   = createRevocationRegistry({ storePath: revocationStorePath })
-  
+
       // Fallback only when the Peer ID does not embed a public key.
       // An embedded Ed25519 key is not overridden from this map.
       this._publicKeys = new Map()
@@ -94,10 +100,40 @@ import {
       this._transitiveRoots = null
       // subject Peer ID → tokenIds this process has verified for that subject.
       this._capabilityScores = new Map()
+      // challenge string → expiry ms for opt-in issuance work
+      this._workChallenges = new Map()
     }
-  
+
+    /**
+     * Hand out a short-lived challenge for issuance work.
+     * Only meaningful when AGENTRUST_ISSUE_WORK_BITS is set.
+     * @returns {string}
+     */
+    createWorkChallenge () {
+      this._purgeWorkChallenges()
+      const challenge = randomWorkChallenge()
+      this._workChallenges.set(challenge, Date.now() + readIssueWorkChallengeMs())
+      return challenge
+    }
+
+    _purgeWorkChallenges (now = Date.now()) {
+      for (const [challenge, expiresAt] of this._workChallenges) {
+        if (expiresAt <= now) this._workChallenges.delete(challenge)
+      }
+    }
+
+    _acceptWorkChallenge (challenge) {
+      this._purgeWorkChallenges()
+      if (typeof challenge !== 'string' || challenge.length === 0) return false
+      return this._workChallenges.has(challenge)
+    }
+
+    _consumeWorkChallenge (challenge) {
+      this._workChallenges.delete(challenge)
+    }
+
     // ── Lifecycle ──────────────────────────────────────────────────────────
-  
+
     /**
      * Start the TrustManager: subscribe to revocation broadcasts.
      */
@@ -135,9 +171,9 @@ import {
       if (!pubsub || pubsub.getMeshPeers(REVOCATION_TOPIC).length === 0) return 0
       return republishRevocations(this.libp2p, this.registry)
     }
-  
+
     // ── Public Key Resolution ──────────────────────────────────────────────
-  
+
     /**
      * Cache a public key for a Peer ID that does not embed one.
      * Ed25519 verification uses the key inside the Peer ID, not this cache.
@@ -175,7 +211,7 @@ import {
       }
       this._transitiveRoots = new Set(peerIds)
     }
-  
+
     async _assertTransitiveSubject (subjectPeerId, priorChain) {
       if (!this._transitiveRoots || this._transitiveRoots.has(this.peerId)) return
       if (!priorChain) throw new Error('subject lacks trusted capability')
@@ -194,9 +230,9 @@ import {
       if (embedded) return embedded
       return this._publicKeys.get(peerId) ?? null
     }
-  
+
     // ── Capability Issuance ────────────────────────────────────────────────
-  
+
     /**
      * Issue a root capability token to a subject peer.
      * When AGENTRUST_ISSUE_LIMIT is set, successful issues in a sliding
@@ -207,9 +243,11 @@ import {
      * issue throws `subject lacks trusted capability` before signing.
      * @param {object} opts — see issueCapability() in capability.js
      * @param {object[]} [opts.priorChain]
+     * @param {string} [opts.workNonce]
+     * @param {string} [opts.workChallenge]
      * @returns {object[]}  — a chain containing just this root token
      */
-    async issue ({ subjectPeerId, action, scope, delegatable, ttlSeconds, priorChain }) {
+    async issue ({ subjectPeerId, action, scope, delegatable, ttlSeconds, priorChain, workNonce, workChallenge }) {
       await this._assertTransitiveSubject(subjectPeerId, priorChain)
 
       const config = readIssueLimitConfig()
@@ -221,6 +259,28 @@ import {
         }
       }
 
+      const workBits = readIssueWorkBits()
+      if (workBits != null) {
+        if (workNonce == null || workChallenge == null
+          || workNonce === '' || workChallenge === '') {
+          throw new Error('issuance work missing')
+        }
+        if (!this._acceptWorkChallenge(workChallenge)) {
+          throw new Error('issuance work invalid')
+        }
+        if (!hashMeetsWork({
+          issuerPeerId: this.peerId,
+          subjectPeerId,
+          action,
+          challenge: workChallenge,
+          nonce: workNonce,
+          bits: workBits
+        })) {
+          throw new Error('issuance work invalid')
+        }
+        this._consumeWorkChallenge(workChallenge)
+      }
+
       const token = await issueCapability({
         issuerPeerId: this.peerId,
         issuerKey:    this.privateKey,
@@ -228,15 +288,17 @@ import {
         action,
         scope,
         delegatable,
-        ttlSeconds
+        ttlSeconds,
+        workNonce: workBits != null ? workNonce : null,
+        workChallenge: workBits != null ? workChallenge : null
       })
       if (config) this._issueTimes.push(Date.now())
       console.log(`[TrustManager:${this._shortId()}] Issued token ${token.tokenId.slice(0, 8)}… → ${subjectPeerId.slice(0, 12)}… (${action})`)
       return [token] // returns as a chain (root-only)
     }
-  
+
     // ── Delegation ─────────────────────────────────────────────────────────
-  
+
     /**
      * Extend a received chain by delegating to a new subject.
      * This node must be the current chain's last subject.
@@ -267,14 +329,14 @@ import {
         ttlSeconds,
         successor
       })
-  
+
       const extended = extendChain(parentChain, newToken)
       console.log(`[TrustManager:${this._shortId()}] Delegated → ${newSubjectPeerId.slice(0, 12)}… | chain: ${summariseChain(extended)}`)
       return extended
     }
-  
+
     // ── Verification ───────────────────────────────────────────────────────
-  
+
     /**
      * Verify a delegation chain presented by a peer.
      * @param {object[]} chain
@@ -288,7 +350,8 @@ import {
         (peerId) => this._resolvePublicKey(peerId),
         this.registry.asSet(),
         this._trustedRootIssuers,
-        rotations
+        rotations,
+        readIssueWorkBits()
       )
       console.log(`[TrustManager:${this._shortId()}] Verify chain from ${claimedSubject.slice(0, 12)}…: ${result.valid ? '✅ VALID' : '❌ INVALID'} — ${result.reason}`)
       return result
@@ -325,9 +388,9 @@ import {
     capabilityScore (peerId) {
       return this._capabilityScores.get(peerId)?.size ?? 0
     }
-  
+
     // ── Revocation ─────────────────────────────────────────────────────────
-  
+
     /**
      * Revoke a token this node issued. Broadcasts via GossipSub.
      * @param {string} tokenId
@@ -344,9 +407,9 @@ import {
       await broadcastRevocation(this.libp2p, event)
       console.log(`[TrustManager:${this._shortId()}] Revoked token ${tokenId.slice(0, 8)}… | reason: "${reason}"`)
     }
-  
+
     // ── Helpers ────────────────────────────────────────────────────────────
-  
+
     /**
      * Returns registry stats (for experiment logging).
      */
@@ -357,7 +420,7 @@ import {
         knownPeers:      this._publicKeys.size
       }
     }
-  
+
     _shortId () {
       return this.peerId.slice(0, 10) + '…'
     }

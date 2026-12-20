@@ -7,7 +7,7 @@
 
 We **prove:** signed capabilities, delegation chains (≤ 8), offline verification, gossip-backed revocation, and **cryptographic** forgery rejection.
 
-We **do not prove (yet):** stake or proof-of-work Sybil cost (scenario 08 only stops a non-root issuer from minting to strangers), a shared/distributed root-of-trust directory (scenario 07 is verifier-local allowlist only), global reputation beyond a local verified-token count (scenario 11 does not publish scores), privacy-preserving verification, libp2p Peer ID rotation (scenario 10 is one presented subject link), or revocation under eclipse or WAN partition. A loopback split/heal test reloads a JSONL log and republishes on GossipSub. It is not a measured scenario. Tracker: `docs/STATUS.md`.
+We **do not prove (yet):** stake with a real on-chain asset (scenario 15 is CPU cost before a root signs, not economic Sybil), a shared/distributed root-of-trust directory (scenario 07 is verifier-local allowlist only), global reputation beyond a local verified-token count (scenario 11 does not publish scores), privacy-preserving verification of Ed25519 chains, libp2p Peer ID rotation (scenario 10 is one presented subject link), or WAN revocation delay. Scenario 14 is a loopback mesh split. Tracker: `docs/STATUS.md`.
 
 ---
 
@@ -58,6 +58,7 @@ We assume the adversary **cannot**:
 | Chain disclosure | `scenario-09-chain-disclosure` | Depth *d* shows *d*+1 Peer IDs |
 | Hidden chain proof | `scenario-13-zk-chain` | o1js accepts a two-signature chain and omits the intermediate key. Not an Ed25519 Peer ID proof |
 | Revocation mesh split | `scenario-14-revocation-eclipse` | Verifier has a mesh peer who is not the issuer and still accepts; sync then rejects. Loopback, not WAN |
+| Offline-precomputed issuance work | `scenario-15-issuance-work` | Issuer challenge must be live; nonce bound to issuer + subject. 8 bits is a smoke test |
 
 ---
 
@@ -71,7 +72,7 @@ We assume the adversary **cannot**:
 
 ## 4. Limitations Acknowledged
 
-1. **Economic Sybil resistance** (staking, PoW) is not implemented. An opt-in issuer-local `issue()` rate limit (`AGENTRUST_ISSUE_LIMIT` / `AGENTRUST_ISSUE_WINDOW_MS`) is a measured negative test of in-process policy only (`scenario-06-issuance-flood`, paper §6.6). An attacker can still generate unlimited PeerIDs and request legitimate capabilities when the limit is off.
+1. **Economic Sybil resistance** (staking) is not implemented. An opt-in issuer-local `issue()` rate limit (`AGENTRUST_ISSUE_LIMIT` / `AGENTRUST_ISSUE_WINDOW_MS`) is a measured negative test of in-process policy only (`scenario-06-issuance-flood`, paper §6.6). Opt-in issuance work (`AGENTRUST_ISSUE_WORK_BITS`) requires a short-lived issuer challenge and a nonce bound to that issuer and subject (`scenario-15-issuance-work`, paper §6.15). Scenario 15 uses **8 bits as a smoke-test constant**, not a real-world difficulty. Work ground before the issuer's challenge, or for another issuer, is rejected. A well-resourced attacker can still grind after receiving a live challenge and inside its lifetime.
 
 2. **Revocation propagation delay** means there is a window between revocation issuance and universal propagation during which a revoked token may be accepted. Scenario 14 measures that window on loopback when the verifier's mesh peer is not the issuer (paper §6.14). WAN delay is not measured.
 
