@@ -4,7 +4,7 @@
 **Track:** Track 4 — Agentic Trust Structures  
 **Submission:** Libp2p2035: Resilient Networking Research Track · Devcon 8 Mumbai 2026  
 **Repo:** https://github.com/Nkovaturient/agentrust-libp2p  
-**Status:** Draft — fifteen local measured scenarios and the Docker testnet (01–05) are in the repo. §6.15 is opt-in issuance work with a short-lived challenge, not economic Sybil resistance. Stake, WAN delay, and Ed25519-chain ZK remain unmeasured.  
+**Status:** Draft — fifteen local measured scenarios, one public-path revocation delay, and the Docker testnet (01–05) are in the repo. §6.15 is opt-in issuance work with a short-lived challenge, not economic Sybil resistance. §6.16 is one public-path delay sample, not a loss rate. Stake and Ed25519-chain ZK remain unmeasured.  
 
 <img width="2172" height="724" alt="ChatGPT Image Oct 27, 2026, 04_49_40 PM" src="https://github.com/user-attachments/assets/01fb231c-4ee2-4aeb-8d8d-57cf4a8550d9" />
 
@@ -21,7 +21,7 @@ Existing libp2p infrastructure provides strong *identity* (via Ed25519 PeerIDs a
 
 - I present **AgentTrust**, a lightweight trust layer for libp2p that introduces signed capability tokens, transitive delegation chains, gossip-propagated revocation, and cryptographic Sybil resistance — all built exclusively on primitives already present in the js-libp2p stack. 
 
-  - We describe the protocol design, implement a proof-of-concept in JavaScript on Node.js, and evaluate it across fifteen local experiment scenarios on a five-node mesh (Docker Compose still runs the original five). 
+  - We describe the protocol design, implement a proof-of-concept in JavaScript on Node.js, and evaluate it across fifteen local experiment scenarios on a five-node mesh (Docker Compose still runs the original five), plus one public-path revocation delay (§6.16). 
   - In my measurements, delegation chains of depth 1 to 8 verify at roughly 0.05 ms per token while the verifier holds no connection to the issuer, and depth 9 is rejected; revocations reach a verifier in a few milliseconds on a single host; and the three forgery, chain-theft, and non-delegatable-extension attempts we ran were all rejected. 
   - The experiments also exposed a missing parent-link check in chain verification, which is now fixed. 
   - We identify economic Sybil resistance, gossiped reputation, libp2p Peer ID rotation, and zero-knowledge proofs of Ed25519 delegation chains as open problems aligned with libp2p’s own security guidance (authorization and Sybil mitigations live above the transport layer [libp2pSec]). 
@@ -172,7 +172,7 @@ Each libp2p node instantiates a single `TrustManager`, which wraps:
 | `createNode.js` | ✅ Complete | libp2p node factory |
 | Experiment runner | ✅ Complete | Local scenarios 01–15; Docker 01–05 |
 | Docker Compose testnet | ✅ Complete | `docker compose up` builds the image, forms the mesh, runs 5/5 scenarios (01–05), writes results to the host |
-| Unit tests | ✅ Complete | 48 tests |
+| Unit tests | ✅ Complete | 51 tests |
 | ZK hiding proof | ✅ Measured §6.13 | o1js; two Pasta-curve signatures; not an Ed25519 Peer ID chain |
 
 ### 5.3 Repository
@@ -203,7 +203,7 @@ npm run experiment:bench    # 5 runs, writes results/bench-summary.json
 
 ## 6. Experiments and Evaluation
 
-> **Note:** Every number in this section is **[MEASURED]** and comes from a committed results file: `results/experiment-run-canonical.json` (scenarios 01–05: local mesh, run `2026-10-29T20-27-16-041Z`, Node v24.10.0; scenario 06 appended from `2026-12-04T20-14-33-766Z`; scenario 07 appended from `2026-12-07T18-35-51-826Z`; scenario 08 appended from `2026-12-08T18-09-21-447Z`; scenario 09 appended from `2026-12-09T18-21-30-532Z`; scenario 10 appended from `2026-12-09T18-34-15-213Z`; scenario 11 appended from `2026-12-11T15-40-49-295Z`; scenario 12 appended from `2026-12-11T17-20-12-840Z`; scenario 13 appended from `2026-12-11T17-31-25-619Z`; scenario 14 appended from `2026-12-11T18-35-27-361Z`; scenario 15 appended from `2026-12-20T17-05-53-790Z`, same Node), `results/bench-summary.json` (median, with min–max, over 5 consecutive local runs; raw files in `results/bench/`), and `results/experiment-run-canonical-docker.json` (Docker testnet, run `2026-10-26T14-20-08-270Z`, Node v22.23.4; scenarios 01–05 only). Statements that no run backs are labelled **[NOT MEASURED]**.
+> **Note:** Every number in this section is **[MEASURED]** and comes from a committed results file: `results/experiment-run-canonical.json` (scenarios 01–05: local mesh, run `2026-10-29T20-27-16-041Z`, Node v24.10.0; scenario 06 appended from `2026-12-04T20-14-33-766Z`; scenario 07 appended from `2026-12-07T18-35-51-826Z`; scenario 08 appended from `2026-12-08T18-09-21-447Z`; scenario 09 appended from `2026-12-09T18-21-30-532Z`; scenario 10 appended from `2026-12-09T18-34-15-213Z`; scenario 11 appended from `2026-12-11T15-40-49-295Z`; scenario 12 appended from `2026-12-11T17-20-12-840Z`; scenario 13 appended from `2026-12-11T17-31-25-619Z`; scenario 14 appended from `2026-12-11T18-35-27-361Z`; scenario 15 appended from `2026-12-20T17-05-53-790Z`; scenario 16 appended from `2026-12-21T17-37-40-710Z`, same Node), `results/bench-summary.json` (median, with min–max, over 5 consecutive local runs; raw files in `results/bench/`), and `results/experiment-run-canonical-docker.json` (Docker testnet, run `2026-10-26T14-20-08-270Z`, Node v22.23.4; scenarios 01–05 only). Statements that no run backs are labelled **[NOT MEASURED]**.
 
 **Method.** Five agents (bootstrap, issuer, delegatee, verifier, attacker) connect to the bootstrap node in a star topology. A scenario starts only after the revocation topic mesh has formed (the bootstrap node sees four connected peers, four subscribers and four mesh peers). In *local* mode the five libp2p nodes run in one OS process on 127.0.0.1. In *Docker* mode they run in five containers on one bridge network, and the runner drives them through an HTTP control API used only for orchestration; tokens and revocations still travel as signed tokens and GossipSub messages. Times come from `performance.now()`.
 
@@ -292,7 +292,7 @@ The canonical local run (1.78 ms) sits inside the five-run range (1.59–3.08 ms
 
 ### 6.5 Threats to Validity
 
-- Single host, loopback or one Docker bridge; no WAN latency, loss, or partitions.
+- Scenarios 01–05 in this section are one host, loopback or one Docker bridge. Scenario 16 is a separate one-sample public path. Loss and partitions are not measured.
 - Small samples: three rounds per run for scenario 02, five repetitions per depth, five runs for the median.
 - Local runs use Node v24.10.0 and the Docker run uses Node v22.23.4.
 - Revocation timings have a 2 ms polling resolution, and Docker timings include HTTP orchestration overhead.
@@ -398,14 +398,23 @@ The canonical local run (1.78 ms) sits inside the five-run range (1.59–3.08 ms
 
 **Honest reading.** This is CPU cost before a root signs, gated by a live issuer challenge and bound to that issuer's Peer ID. It is not stake and not economic Sybil resistance. A well-resourced attacker can still grind after receiving a live challenge and inside its lifetime.
 
+### 6.16 Scenario 16 — Public-path revocation delay
+
+**Setup:** The issuer listens on a public IPv4 address. The verifier, on another host, dials that WebSocket multiaddr and waits until the issuer is in its revocation mesh. It records five ping round trips on `/agentrust/1.0.0/wan-sample`, asks the issuer to sign one token, then sends a revoke request. `propagationMs` is the verifier-local time from that send until the verifier's registry contains the token id. The revoke reply is `{ ok: true }` and does not carry the revocation event. The local runner does not include this scenario. Docker stays 01–05.
+
+**Success criterion:** The token verifies before the revoke and is rejected as revoked after the registry updates. The dial address is a public IP.
+
+**Result [MEASURED]:** One sample passed (`public: true`, `pathRttMs: 206.395`, `requestRttMs: 212.01`, `propagationMs: 212.035` in `results/experiment-run-canonical.json`, source run `2026-12-21T17-37-40-710Z`).
+
+**Honest reading.** This is one pair and one sample. It is not a loss rate, an eclipse, or a delivery bound. A peer who received the revocation and dropped it is not measured.
 
 ## 7. Limitations and Future Work
 
 ### 7.1 Implemented Limitations
 
-- **Revocation persistence is opt-in.** Scenarios 01–05 leave the registry in process memory, so a restart clears it. A node that sets `revocationStorePath` reloads a JSONL log. Scenario 14 (§6.14) measures a loopback split: the verifier's only mesh peer is not the issuer, the token stays valid, and `syncRevocations` after the issuer joins makes `verify` reject it. WAN delay and a neighbor who drops a revocation it already received are not measured.
+- **Revocation persistence is opt-in.** Scenarios 01–05 leave the registry in process memory, so a restart clears it. A node that sets `revocationStorePath` reloads a JSONL log. Scenario 14 (§6.14) measures a loopback split: the verifier's only mesh peer is not the issuer, the token stays valid, and `syncRevocations` after the issuer joins makes `verify` reject it. Scenario 16 (§6.16) is one public-path delay. A neighbor who drops a revocation it already received is not measured.
 - **Identity continuity is one presented link.** A new Peer ID continues a chain only when the old subject signs a `peer-rotation` and the verifier is shown it (scenario 10, §6.10). The earlier token still verifies, because the old Peer ID embeds its key. This does not rotate the libp2p Peer ID itself and does not distribute the link.
-- **Single host only.** Experiments run either as five in-process nodes or as five containers on one Docker bridge network. Behaviour at scale (hundreds of nodes, realistic WAN latency) is not measured.
+- **Scale is unmeasured.** Scenarios 01–15 run as in-process nodes or as five containers on one Docker bridge. Scenario 16 is one public path and one delay sample. Behaviour at hundreds of nodes is not measured.
 - **Max 8-hop chains.** This bounds verification cost but may be insufficient for deep organisational hierarchies.
 
 ### 7.2 Economic Sybil Resistance
@@ -429,7 +438,7 @@ AgentTrust provides cryptographic Sybil resistance (you cannot forge tokens for 
 
 ### 7.4 Revocation Completeness
 
-GossipSub provides probabilistic eventual delivery, not guaranteed delivery. Scenario 14 (§6.14) shows one loopback split where the verifier's mesh peer is not the issuer and the stored revocation arrives only after `syncRevocations`. WAN delay, loss, and a peer who received the revocation and dropped it are not measured. A revocation accumulator is not implemented.
+GossipSub provides probabilistic eventual delivery, not guaranteed delivery. Scenario 14 (§6.14) shows one loopback split where the verifier's mesh peer is not the issuer and the stored revocation arrives only after `syncRevocations`. Scenario 16 (§6.16) records one public-path delay. Loss, and a peer who received the revocation and dropped it, are not measured. A revocation accumulator is not implemented.
 
 
 ## 8. Contribution to Resilient Networking
@@ -446,7 +455,7 @@ AgentTrust advances the libp2p ecosystem in the following ways:
 
 - I presented **AgentTrust, a lightweight trust protocol for libp2p** that enables autonomous nodes to issue, delegate, verify, and revoke capability tokens without any central authority. 
 
-- The protocol is implemented as a proof-of-concept in JavaScript on Node.js, reproduced in a five-node Docker Compose testnet, and evaluated across fifteen local experiment scenarios covering delegation depth, revocation propagation, forgery and theft attempts, chain integrity, concurrent revocation, an issuer-local issuance-rate limit, a verifier root-issuer allowlist, transitive issuance by non-root issuers, Peer ID disclosure on the presented chain, a one-step subject rotation, a local capability score, and rejection of a chain whose intermediate Peer ID was removed. §6.13 records an o1js proof of a separate two-signature Pasta-curve chain. That proof does not cover the Ed25519 tokens. §6.14 records a loopback revocation split, not a WAN delay. §6.15 records opt-in issuance work with a short-lived challenge; it is not stake. All measured claims in this paper trace to committed result files; everything else is labelled not measured or proposed.
+- The protocol is implemented as a proof-of-concept in JavaScript on Node.js, reproduced in a five-node Docker Compose testnet, and evaluated across fifteen local experiment scenarios covering delegation depth, revocation propagation, forgery and theft attempts, chain integrity, concurrent revocation, an issuer-local issuance-rate limit, a verifier root-issuer allowlist, transitive issuance by non-root issuers, Peer ID disclosure on the presented chain, a one-step subject rotation, a local capability score, and rejection of a chain whose intermediate Peer ID was removed. §6.13 records an o1js proof of a separate two-signature Pasta-curve chain. That proof does not cover the Ed25519 tokens. §6.14 records a loopback revocation split, not a WAN delay. §6.15 records opt-in issuance work with a short-lived challenge; it is not stake. §6.16 records one public-path revocation delay; it is not a loss rate or a delivery bound. All measured claims in this paper trace to committed result files; everything else is labelled not measured or proposed.
 - I believe **AgentTrust provides a practical, near-term foundation for Trust-as-infrastructure in the libp2p ecosystem, and a concrete starting point for the deeper open problems of ZK reputation and economic Sybil resistance.**
 
 <div align="center">

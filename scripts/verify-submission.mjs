@@ -29,7 +29,7 @@ const canonical = JSON.parse(readFileSync(canonicalPath, 'utf8'))
 const ids = (canonical.scenarios ?? []).map(s => s.id)
 if (
   canonical.summary?.allPassed !== true
-  || canonical.scenarios?.length !== 15
+  || canonical.scenarios?.length !== 16
   || !ids.includes('06-issuance-flood')
   || !ids.includes('07-root-allowlist')
   || !ids.includes('08-transitive-issuance')
@@ -40,8 +40,9 @@ if (
   || !ids.includes('13-zk-chain')
   || !ids.includes('14-revocation-eclipse')
   || !ids.includes('15-issuance-work')
+  || !ids.includes('16-wan-revocation-delay')
 ) {
-  console.error('[verify] results/experiment-run-canonical.json is missing a 15/15 pass including 06 through 15')
+  console.error('[verify] results/experiment-run-canonical.json is missing a 16/16 pass including 06 through 16')
   process.exit(1)
 }
 

@@ -12,6 +12,8 @@
         "test": "node --experimental-vm-modules node_modules/.bin/jest --passWithNoTests",
         "verify": "node scripts/verify-submission.mjs",
         "experiment": "node packages/experiments/runner.js",
+        "experiment:wan": "node scripts/run-wan-sample.mjs",
+        "experiment:wan-issuer": "node packages/node/src/wanIssuer.js",
         "experiment:bench": "node scripts/bench-experiments.mjs",
         "docker:env": "node docker/scripts/gen-testnet-env.mjs",
         "dev": "node packages/node/src/index.js"

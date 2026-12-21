@@ -30,11 +30,12 @@ import { loadPrivateKeyFromEnv } from './identity.js'
  *
  * @param {object} opts
  * @param {string}   opts.listenAddr      — e.g. '/ip4/0.0.0.0/tcp/0/ws'
+ * @param {string[]} [opts.announceAddrs] — public multiaddrs announced to peers (optional)
  * @param {string[]} [opts.bootstrapPeers] — multiaddrs of bootstrap nodes
  * @param {object}   [opts.privateKey]    — existing Ed25519 private key (optional)
  * @returns {{ libp2p, peerId, privateKey }}
  */
-export async function createNode ({ listenAddr, bootstrapPeers = [], privateKey: suppliedKey }) {
+export async function createNode ({ listenAddr, announceAddrs = [], bootstrapPeers = [], privateKey: suppliedKey }) {
   // Generate or use supplied Ed25519 keypair
   const privateKey  = suppliedKey ?? await loadPrivateKeyFromEnv() ?? await generateKeyPair('Ed25519')
   const peerId      = peerIdFromPrivateKey(privateKey)
@@ -44,11 +45,16 @@ export async function createNode ({ listenAddr, bootstrapPeers = [], privateKey:
     ? [bootstrap({ list: bootstrapPeers })]
     : []
 
+  const addresses = {
+    listen: [listenAddr]
+  }
+  if (announceAddrs.length > 0) {
+    addresses.announce = announceAddrs
+  }
+
   const libp2p = await createLibp2p({
     privateKey,
-    addresses: {
-      listen: [listenAddr]
-    },
+    addresses,
     transports: [webSockets()],
     connectionEncrypters: [noise()],
     streamMuxers: [yamux()],

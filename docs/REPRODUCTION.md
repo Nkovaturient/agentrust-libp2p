@@ -2,7 +2,7 @@
 
 HTTP in Docker is lab orchestration only. Trust bytes are signed capability tokens and signed GossipSub revocation events.
 
-Roadmap items that are **not** solved: stake with a real on-chain asset, shared root-of-trust directories, gossiped reputation, libp2p Peer ID rotation, a zero-knowledge proof of an Ed25519 chain, and WAN revocation delay. Local scenarios 06–15 are **[MEASURED]** in the canonical JSON. Scenario 12 rejects a redacted Ed25519 chain. Scenario 13 is an o1js proof of a separate two-signature chain. Scenario 14 is a loopback mesh split, not a WAN delay. Scenario 15 is challenge-bound issuance work (8-bit smoke test), not economic Sybil. A JSONL revocation log and a loopback split/heal test exist; scenarios 01–05 still use the in-memory registry. Tracker: `docs/STATUS.md`.
+Roadmap items that are **not** solved: stake with a real on-chain asset, shared root-of-trust directories, gossiped reputation, libp2p Peer ID rotation, a zero-knowledge proof of an Ed25519 chain, and revocation loss. Local scenarios 06–15 and one public-path delay (16) are **[MEASURED]** in the canonical JSON. Scenario 12 rejects a redacted Ed25519 chain. Scenario 13 is an o1js proof of a separate two-signature chain. Scenario 14 is a loopback mesh split. Scenario 15 is challenge-bound issuance work (8-bit smoke test), not economic Sybil. Scenario 16 is one public-path delay sample, not a loss rate. A JSONL revocation log and a loopback split/heal test exist; scenarios 01–05 still use the in-memory registry. Tracker: `docs/STATUS.md`.
 
 ## Prerequisites
 
@@ -21,7 +21,9 @@ npm install
 npm run verify
 ```
 
-`npm run verify` runs the unit tests, then one local experiment (`npm test` and `node packages/experiments/runner.js`). Expect 48 tests and fifteen local `PASS` lines (`01` through `15`). The committed canonical file records scenarios 01–15 (01–05 from the original spine run; 06–15 appended).
+`npm run verify` runs the unit tests, then one local experiment (`npm test` and `node packages/experiments/runner.js`). Expect 51 tests and fifteen local `PASS` lines (`01` through `15`). It checks that the canonical file has 16 scenarios, including `16-wan-revocation-delay`. It does not dial the public host again. The committed canonical file records scenarios 01–16 (01–05 from the original spine run; 06–16 appended).
+
+`npm run experiment:wan` is the public-path sample. It reads `AGENTRUST_WAN_DIAL` and refuses a loopback or private address. The issuer is `npm run experiment:wan-issuer` with `ANNOUNCE_ADDR` set to that same public `/ip4/.../tcp/<port>/ws` multiaddr. One passing run is scenario 16. It is not part of `npm run experiment`.
 
 Open the committed evidence, not only the new timestamped file:
 
