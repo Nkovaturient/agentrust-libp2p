@@ -7,7 +7,7 @@
 
 We **prove:** signed capabilities, delegation chains (≤ 8), offline verification, gossip-backed revocation, and **cryptographic** forgery rejection.
 
-We **do not prove (yet):** stake with a real on-chain asset (scenario 15 is CPU cost before a root signs, not economic Sybil), a shared/distributed root-of-trust directory (scenario 07 is verifier-local allowlist only), global reputation beyond a local verified-token count (scenario 11 does not publish scores), privacy-preserving verification of Ed25519 chains, libp2p Peer ID rotation (scenario 10 is one presented subject link), or revocation loss. Scenario 14 is a loopback mesh split. Scenario 16 is one public-path delay sample, not a loss rate. Tracker: `docs/STATUS.md`.
+We **do not prove (yet):** stake with a real on-chain asset (scenario 15 is CPU cost before a root signs, not economic Sybil), a shared/distributed root-of-trust directory (scenario 07 is verifier-local allowlist only), global reputation beyond a local verified-token count (scenario 11 does not publish scores), privacy-preserving verification of Ed25519 chains, libp2p Peer ID rotation (scenario 10 is one presented subject link), or a revocation loss rate. Scenario 14 is a loopback mesh split. Scenario 16 is one public-path delay sample. Scenario 17 is one loopback peer that recorded a revocation and did not relay it. Tracker: `docs/STATUS.md`.
 
 ---
 
@@ -50,6 +50,7 @@ We assume the adversary **cannot**:
 | Revoked token replay | `scenario-02-revocation-timing` | Revocation registry blocks — PASS |
 | Delegation forgery (non-delegatable token re-used) | `scenario-03-sybil-probe` | Chain check rejects — PASS |
 | Sybil eclipse of revocation broadcast | `scenario-14-revocation-eclipse` | The other mesh peer is not the issuer, so it never has the event to drop. Not WAN |
+| Received revocation not relayed | `scenario-17-revocation-drop` | The only mesh peer recorded the event and did not relay it. Loopback, not a loss rate |
 | Revocation during a loopback split, then heal after issuer restart | `packages/node/test/revocation-partition.test.js` | Restart-from-JSONL Jest. Scenario 14 is the measured mesh split and does not restart the issuer |
 | Broken chain linkage / wrong parent | `scenario-04` | `verifyChain` rejects — PASS |
 | Concurrent revocations | `scenario-05` | Both IDs in registry before reject |
@@ -74,7 +75,7 @@ We assume the adversary **cannot**:
 
 1. **Economic Sybil resistance** (staking) is not implemented. An opt-in issuer-local `issue()` rate limit (`AGENTRUST_ISSUE_LIMIT` / `AGENTRUST_ISSUE_WINDOW_MS`) is a measured negative test of in-process policy only (`scenario-06-issuance-flood`, paper §6.6). Opt-in issuance work (`AGENTRUST_ISSUE_WORK_BITS`) requires a short-lived issuer challenge and a nonce bound to that issuer and subject (`scenario-15-issuance-work`, paper §6.15). Scenario 15 uses **8 bits as a smoke-test constant**, not a real-world difficulty. Work ground before the issuer's challenge, or for another issuer, is rejected. A well-resourced attacker can still grind after receiving a live challenge and inside its lifetime.
 
-2. **Revocation propagation delay** means there is a window between revocation issuance and universal propagation during which a revoked token may be accepted. Scenario 14 measures that window on loopback when the verifier's mesh peer is not the issuer (paper §6.14). Scenario 16 records one public-path sample (`propagationMs` 212.035, `pathRttMs` 206.395). That sample is not a loss rate or a delivery bound.
+2. **Revocation propagation delay** means there is a window between revocation issuance and universal propagation during which a revoked token may be accepted. Scenario 14 measures that window on loopback when the verifier's mesh peer is not the issuer (paper §6.14). Scenario 16 records one public-path sample (`propagationMs` 212.035, `pathRttMs` 206.395). Scenario 17 records one loopback peer that received a revocation and did not relay it. Neither is a loss rate or a delivery bound.
 
 3. **Ed25519 chains are still fully disclosed.** Scenario 09 records that depth *d* shows *d*+1 distinct Peer IDs (paper §6.9). Scenario 12 rejects a redacted Ed25519 chain. Scenario 13 is an o1js proof for a different two-signature chain (paper §6.13). It does not prove those Peer IDs.
 

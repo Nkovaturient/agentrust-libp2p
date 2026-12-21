@@ -3,7 +3,7 @@
  * AgentTrust — Experiment orchestrator.
  *
  * Runs scenarios against five agents and writes structured JSON to results/.
- * Local mode runs 01–15. Docker mode keeps 01–05 (issuer-process env and
+ * Local mode runs 01–15 and 17. Docker mode keeps 01–05 (issuer-process env and
  * verifier allowlist cannot be toggled mid-suite over HTTP without new routes).
  *
  * Modes (AGENTRUST_MODE):
@@ -40,6 +40,7 @@ import { runScenario12 }            from './scenario-12-redacted-chain.js'
 import { runScenario13 }            from './scenario-13-zk-chain.js'
 import { runScenario14 }            from './scenario-14-revocation-eclipse.js'
 import { runScenario15 }            from './scenario-15-issuance-work.js'
+import { runScenario17 }            from './scenario-17-revocation-drop.js'
 
 const __dirname = dirname(fileURLToPath(import.meta.url))
 
@@ -82,7 +83,7 @@ async function main () {
     ['04: Chain Integrity',         () => runScenario04({ issuer, delegatee, verifier })],
     ['05: Concurrent Revocation',   () => runScenario05({ issuer, delegatee, verifier })]
   ]
-  // Scenarios 06–15 stay local.
+  // Scenarios 06–15 and 17 stay local. Scenario 16 is the separate public-path(aws ec2 instance) run.
   if (mode === 'local') {
     scenarios.push(['06: Issuance Flood', () => runScenario06({ issuer })])
     scenarios.push(['07: Root Allowlist', () => runScenario07({ issuer, delegatee, verifier })])
@@ -94,6 +95,7 @@ async function main () {
     scenarios.push(['13: Hidden Chain Proof', () => runScenario13({ issuer, delegatee, verifier, attacker })])
     scenarios.push(['14: Revocation Eclipse', () => runScenario14({ issuer, verifier, attacker })])
     scenarios.push(['15: Issuance Work', () => runScenario15({ issuer })])
+    scenarios.push(['17: Revocation Drop', () => runScenario17({ issuer, verifier })])
   }
 
   for (const [title, run] of scenarios) {

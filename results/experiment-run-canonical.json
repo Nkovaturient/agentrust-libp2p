@@ -509,11 +509,27 @@
       },
       "measuredFromRunId": "2026-12-21T17-37-40-710Z",
       "measuredNodeVersion": "v24.10.0"
+    },
+    {
+      "id": "17-revocation-drop",
+      "result": {
+        "passed": true,
+        "reason": "the verifier's only mesh peer recorded the revocation and did not relay it; verify still accepted the token; loopback, not a loss rate"
+      },
+      "metrics": {
+        "dropperReceived": true,
+        "verifierMeshIsDropper": true,
+        "issuerInVerifierMesh": false,
+        "suppressedForwards": 4,
+        "verifierStillAccepts": true
+      },
+      "measuredFromRunId": "2026-12-21T18-18-54-860Z",
+      "measuredNodeVersion": "v24.10.0"
     }
   ],
   "summary": {
-    "total": 16,
-    "passed": 16,
+    "total": 17,
+    "passed": 17,
     "failed": 0,
     "allPassed": true,
     "finishedAt": "2026-10-29T20:27:16.228Z"
