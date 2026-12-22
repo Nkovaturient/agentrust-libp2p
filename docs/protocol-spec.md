@@ -24,6 +24,8 @@
 | Issuance work | Short-lived challenge + subject/issuer-bound nonce on root mint | 15 (local); CPU cost, not stake |
 | Issuance work cost at 18 bits | Same search, higher bit target, 20 searches with a deadline | 18 (local); bigger smoke test, not a difficulty wall |
 | Stake gate on roots | Verifier-local `setStakeRequirement` over a pinned lock snapshot | 19 (local); in-process registry, not a chain |
+| Stake sample on a contract | Same policy, snapshot read from `StakeLock.sol` over JSON-RPC | 20 (one anvil sample); no public network |
+| Slashing evidence | `evidenceHash` over a canonical double-issue envelope; verifier recomputes offline | 21 (local); binds the hash, does not judge it |
 | Public-path revocation delay | Verifier-local time from the revoke request until the local registry has the token | 16 (one public sample); not a loss rate |
 | Received revocation not relayed | Middle mesh peer records the event and does not forward it | 17 (local loopback); not a loss rate |
 

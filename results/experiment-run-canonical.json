@@ -595,11 +595,72 @@
       },
       "measuredFromRunId": "2026-12-22T17-36-20-318Z",
       "measuredNodeVersion": "v24.10.0"
+    },
+    {
+      "id": "20-stake-sample",
+      "result": {
+        "passed": true,
+        "reason": "one anvil deployment of StakeLock: an unstaked root was refused as root stake missing, accepted after 0.001 ETH was locked on chain, and refused as root stake slashed after the arbiter proposed a slash carrying a double-issue evidence hash; the slashed root could not sign; the contract binds the evidence hash and does not judge it; one sample of plumbing, not a cost, liveness, or finality claim"
+      },
+      "metrics": {
+        "public": false,
+        "chain": "anvil",
+        "chainId": 31337,
+        "contract": "0x5FbDB2315678afecb367f032d93F642f64180aa3",
+        "blockNumber": 3,
+        "blockHash": "0xcf786c2db06ed258989fcb4cb3629879bbd32e933e1409464131c924210c6be2",
+        "bondWei": 1000000000000000,
+        "lockSeconds": 3600,
+        "unstakedRejected": true,
+        "stakedAccepted": true,
+        "slashedRejected": true,
+        "slashedMintBlocked": true,
+        "evidenceOnChain": true,
+        "evidenceHash": "0xf6ccaae937ee52f230c098f5acd85ac5b9ab61677fa402cf57360c4060b87d13",
+        "evidenceKind": "double-issue",
+        "disputeWindowSeconds": 86400,
+        "rejectReasons": {
+          "unstaked": "root stake missing",
+          "slashed": "root stake slashed"
+        },
+        "measuredAt": "2026-12-22T18:13:37.122Z",
+        "measuredNodeVersion": "v24.10.0"
+      }
+    },
+    {
+      "id": "21-slash-evidence",
+      "result": {
+        "passed": true,
+        "reason": "two valid root tokens from one issuer for the same subject and action were accepted, hashed to one evidence envelope by two independent recomputations, and that envelope verified; tampered, identical, and revoked variants were refused; a bond slashed with that evidence rejected the issuer, while a slash with no evidence hash was refused as root stake evidence missing; the contract binds the hash and does not judge it, and the dispute window was not exercised locally"
+      },
+      "metrics": {
+        "doubleIssueAccepted": true,
+        "hashRecomputedEqual": true,
+        "evidenceAccepted": true,
+        "tamperedRejected": true,
+        "identicalRejected": true,
+        "revokedRejected": true,
+        "slashedAfterEvidence": true,
+        "zeroHashRejected": true,
+        "evidenceKind": "double-issue",
+        "evidenceHash": "0xb9d8c888119f1b1fda87dcd4528fc10cc814d9869e06222bd399195d31d5d8f8",
+        "disputeWindowSeconds": 86400,
+        "disputeWindowExercised": false,
+        "rejectReasons": {
+          "tampered": "evidence hash mismatch",
+          "identical": "tokens are identical",
+          "revoked": "token revoked",
+          "zeroHash": "root stake evidence missing"
+        },
+        "canonicalSample": "{\"a\":2,\"b\":1}"
+      },
+      "measuredFromRunId": "2026-12-22T18-24-36-989Z",
+      "measuredNodeVersion": "v24.10.0"
     }
   ],
   "summary": {
-    "total": 19,
-    "passed": 19,
+    "total": 21,
+    "passed": 21,
     "failed": 0,
     "allPassed": true,
     "finishedAt": "2026-10-29T20:27:16.228Z"

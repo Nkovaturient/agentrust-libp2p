@@ -16,7 +16,8 @@
         "experiment:wan-issuer": "node packages/node/src/wanIssuer.js",
         "experiment:bench": "node scripts/bench-experiments.mjs",
         "docker:env": "node docker/scripts/gen-testnet-env.mjs",
-        "dev": "node packages/node/src/index.js"
+        "dev": "node packages/node/src/index.js",
+        "experiment:stake": "node scripts/run-stake-sample.mjs"
     },
     "devDependencies": {
         "jest": "^29.7.0"

@@ -2,7 +2,7 @@
 
 HTTP in Docker is lab orchestration only. Trust bytes are signed capability tokens and signed GossipSub revocation events.
 
-Roadmap items that are **not** solved: stake with a real on-chain asset, shared root-of-trust directories, gossiped reputation, libp2p Peer ID rotation, a zero-knowledge proof of an Ed25519 chain, and a revocation loss rate. Local scenarios 06–15 and 17–19, plus one public-path delay (16), are **[MEASURED]** in the canonical JSON. Scenario 12 rejects a redacted Ed25519 chain. Scenario 13 is an o1js proof of a separate two-signature chain. Scenario 14 is a loopback mesh split. Scenario 15 is challenge-bound issuance work (8-bit smoke test), not economic Sybil. Scenario 16 is one public-path delay sample. Scenario 17 is one loopback peer that recorded a revocation and did not relay it. Neither 16 nor 17 is a loss rate. Scenario 18 measures the same SHA-256 nonce search at 18 bits over 20 searches on one CPU (20 completed, 0 expired, median 54.298 ms, min 1.532, max 379.014): a bigger smoke test, not a difficulty wall and not stake. Scenario 19 gates root issuance on a slashable lock held in an in-process registry, not a chain contract (design: `docs/SCENARIO-19-DESIGN.md`). A JSONL revocation log and a loopback split/heal test exist; scenarios 01–05 still use the in-memory registry. Tracker: `docs/STATUS.md`.
+Roadmap items that are **not** solved: stake with a real on-chain asset, shared root-of-trust directories, gossiped reputation, libp2p Peer ID rotation, a zero-knowledge proof of an Ed25519 chain, and a revocation loss rate. Local scenarios 06–15, 17–19, and 21, plus one public-path delay (16) and one anvil stake sample (20), are **[MEASURED]** in the canonical JSON. Scenario 12 rejects a redacted Ed25519 chain. Scenario 13 is an o1js proof of a separate two-signature chain. Scenario 14 is a loopback mesh split. Scenario 15 is challenge-bound issuance work (8-bit smoke test), not economic Sybil. Scenario 16 is one public-path delay sample. Scenario 17 is one loopback peer that recorded a revocation and did not relay it. Neither 16 nor 17 is a loss rate. Scenario 18 measures the same SHA-256 nonce search at 18 bits over 20 searches on one CPU (20 completed, 0 expired, median 54.298 ms, min 1.532, max 379.014): a bigger smoke test, not a difficulty wall and not stake. Scenario 19 gates root issuance on a slashable lock held in an in-process registry. Scenario 20 is one sample of the same gate against `contracts/src/StakeLock.sol` on anvil, appended by `npm run experiment:stake` (foundry required, not part of `npm run experiment`). A JSONL revocation log and a loopback split/heal test exist; scenarios 01–05 still use the in-memory registry. Tracker: `docs/STATUS.md`.
 
 ## Prerequisites
 
@@ -21,7 +21,7 @@ npm install
 npm run verify
 ```
 
-`npm run verify` runs the unit tests, then one local experiment (`npm test` and `node packages/experiments/runner.js`). Expect 58 tests and local `PASS` lines `01` through `15`, `17`, `18`, and `19`. It checks that the canonical file has 19 scenarios, including `16-wan-revocation-delay`, `17-revocation-drop`, `18-issuance-cost`, and `19-stake-gate`. It does not dial the public host again. The committed canonical file records scenarios 01–19 (01–05 from the original spine run; 06–19 appended).
+`npm run verify` runs the unit tests, then one local experiment (`npm test` and `node packages/experiments/runner.js`). Expect 62 tests and local `PASS` lines `01` through `15`, and `17`, `18`, `19`, `21`. It checks that the canonical file has 21 scenarios, including `16-wan-revocation-delay`, `17-revocation-drop`, `18-issuance-cost`, `19-stake-gate`, `20-stake-sample`, and `21-slash-evidence`. It does not dial the public host again. The committed canonical file records scenarios 01–21 (01–05 from the original spine run; 06–19 and 21 appended; 20 one anvil sample).
 
 `npm run experiment:wan` is the public-path sample. It reads `AGENTRUST_WAN_DIAL` and refuses a loopback or private address. The issuer is `npm run experiment:wan-issuer` with `ANNOUNCE_ADDR` set to that same public `/ip4/.../tcp/<port>/ws` multiaddr. One passing run is scenario 16. It is not part of `npm run experiment`.
 
@@ -32,6 +32,14 @@ Open the committed evidence, not only the new timestamped file:
 - Scenario `01-delegation-chain` — `metrics.depths` entry for depth 8, field `verifyMs`
 - Scenario `18-issuance-cost` — `metrics.workBits`, `metrics.trials`, `metrics.expired`, `metrics.findMs`
 - Scenario `19-stake-gate` — `metrics.unstakedRejected`, `metrics.expiredRejected`, `metrics.slashedExistingRejected`, `metrics.rejectReasons`
+- Scenario `20-stake-sample` — `metrics.chainId`, `metrics.contract`, `metrics.blockNumber`, `metrics.bondWei`, `metrics.evidenceHash`
+- Scenario `21-slash-evidence` — `metrics.evidenceHash`, `metrics.rejectReasons`, `metrics.disputeWindowExercised`
+
+`npm run experiment:stake` re-writes only the `20-stake-sample` row:
+
+```bash
+npm run experiment:stake      # anvil + forge + cast on PATH; appends 20-stake-sample
+```
 
 Five-run medians (optional, longer):
 

@@ -17,6 +17,7 @@ export const STAKE_REASONS = {
   expired: 'root stake expired',
   slashed: 'root stake slashed',
   stale: 'root stake stale',
+  evidenceMissing: 'root stake evidence missing',
   issueBlocked: 'stake lock not active'
 }
 
@@ -30,7 +31,8 @@ function normaliseLock (entry) {
   return {
     units,
     lockUntilMs: Number.isFinite(lockUntilMs) ? lockUntilMs : 0,
-    slashed: entry.slashed === true
+    slashed: entry.slashed === true,
+    evidenceHash: typeof entry.evidenceHash === 'string' ? entry.evidenceHash : null
   }
 }
 
@@ -59,10 +61,11 @@ export function createStakeSource ({ kind = 'local' } = {}) {
       return { ...entry }
     },
 
-    slash ({ peerId }) {
+    slash ({ peerId, evidenceHash = null }) {
       const entry = locks.get(peerId)
       if (!entry) throw new Error(STAKE_REASONS.missing)
       entry.slashed = true
+      entry.evidenceHash = typeof evidenceHash === 'string' ? evidenceHash : null
       return { ...entry }
     },
 
@@ -98,9 +101,10 @@ export function createStakeSource ({ kind = 'local' } = {}) {
  * @param {number} opts.minUnits
  * @param {object} opts.snapshot  — output of source.snapshot()
  * @param {number} [opts.maxAgeMs]
+ * @param {boolean} [opts.requireEvidence] — a slash without an evidence hash is refused
  * @param {() => number} [opts.now]
  */
-export function createStakePolicy ({ minUnits, snapshot, maxAgeMs = DEFAULT_MAX_AGE_MS, now = Date.now } = {}) {
+export function createStakePolicy ({ minUnits, snapshot, maxAgeMs = DEFAULT_MAX_AGE_MS, requireEvidence = false, now = Date.now } = {}) {
   const min = Number(minUnits)
   if (!Number.isFinite(min) || min < 0) throw new Error('stake policy needs numeric minUnits')
   const maxAge = Number.isFinite(maxAgeMs) ? Number(maxAgeMs) : DEFAULT_MAX_AGE_MS
@@ -117,7 +121,11 @@ export function createStakePolicy ({ minUnits, snapshot, maxAgeMs = DEFAULT_MAX_
 
     const entry = lockFor(peerId)
     if (!entry) return STAKE_REASONS.missing
-    if (entry.slashed) return STAKE_REASONS.slashed
+    if (entry.slashed) {
+      // A bare slash with no evidence hash is not a decision a verifier can check.
+      if (requireEvidence && !entry.evidenceHash) return STAKE_REASONS.evidenceMissing
+      return STAKE_REASONS.slashed
+    }
     if (entry.lockUntilMs <= now()) return STAKE_REASONS.expired
     if (entry.units < min) return STAKE_REASONS.insufficient
     return null

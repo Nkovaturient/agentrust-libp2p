@@ -16,6 +16,7 @@
     "./sybil": "./src/sybil.js",
     "./zk": "./src/zkChain.js",
     "./work": "./src/work.js",
-    "./stake": "./src/stake.js"
+    "./stake": "./src/stake.js",
+    "./stakeEvidence": "./src/stakeEvidence.js"
   }
 }
