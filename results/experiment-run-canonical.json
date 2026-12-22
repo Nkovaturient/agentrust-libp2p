@@ -568,11 +568,38 @@
       },
       "measuredFromRunId": "2026-12-22T16-11-00-182Z",
       "measuredNodeVersion": "v24.10.0"
+    },
+    {
+      "id": "19-stake-gate",
+      "result": {
+        "passed": true,
+        "reason": "a verifier requiring a slashable lock accepted an unstaked root only with the policy off, refused it as root stake missing once on, accepted it at exactly the minimum lock, refused it after expiry and after a slash, blocked the slashed root from signing, rejected a pre-slash descendant chain, and still accepted a second staked root; the lock is an in-process registry, not a chain, with no arbiter and no slashing evidence"
+      },
+      "metrics": {
+        "policyOffAccepted": true,
+        "unstakedRejected": true,
+        "stakedAccepted": true,
+        "expiredRejected": true,
+        "slashedExistingRejected": true,
+        "slashedNewMintRejected": true,
+        "slashedDescendantRejected": true,
+        "otherStakedRootAccepted": true,
+        "minUnits": 100,
+        "rejectReasons": {
+          "unstaked": "root stake missing",
+          "expired": "root stake expired",
+          "slashed": "root stake slashed"
+        },
+        "snapshotSourceRef": "local",
+        "maxAgeMs": 60000
+      },
+      "measuredFromRunId": "2026-12-22T17-36-20-318Z",
+      "measuredNodeVersion": "v24.10.0"
     }
   ],
   "summary": {
-    "total": 18,
-    "passed": 18,
+    "total": 19,
+    "passed": 19,
     "failed": 0,
     "allPassed": true,
     "finishedAt": "2026-10-29T20:27:16.228Z"

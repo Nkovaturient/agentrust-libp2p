@@ -23,6 +23,7 @@
 | Revocation mesh split | Verifier's only mesh peer is not the issuer | 14 (local loopback); not WAN |
 | Issuance work | Short-lived challenge + subject/issuer-bound nonce on root mint | 15 (local); CPU cost, not stake |
 | Issuance work cost at 18 bits | Same search, higher bit target, 20 searches with a deadline | 18 (local); bigger smoke test, not a difficulty wall |
+| Stake gate on roots | Verifier-local `setStakeRequirement` over a pinned lock snapshot | 19 (local); in-process registry, not a chain |
 | Public-path revocation delay | Verifier-local time from the revoke request until the local registry has the token | 16 (one public sample); not a loss rate |
 | Received revocation not relayed | Middle mesh peer records the event and does not forward it | 17 (local loopback); not a loss rate |
 
@@ -161,7 +162,7 @@ GossipSub’s message cache (5 heartbeats, 120 second seen TTL in `@chainsafe/li
 
 ### 4.3 Revocation Timing (Research Question)
 
-Experiments record **wall-clock propagation** until a verifier’s local registry contains the `tokenId` (scenario 02, 05). We report numbers from **local in-process** and **multi-container Docker** runs separately. Docker measures **separate libp2p processes**, not geographic WAN delay. Scenario 14 measures a loopback mesh split. Scenario 16 is one public-path delay sample and is not part of `npm run experiment`. Scenario 17 is one loopback peer that recorded a revocation and did not relay it. A loss rate is **future work** (see `threat-model.md`). Scenario 18 is a local cost measurement of the issuance nonce search at 18 bits (20 trials, `findMs` median 54.298 ms, min 1.532 ms, max 379.014 ms, 0 expired) and is not part of `npm run experiment`'s Docker mode.
+Experiments record **wall-clock propagation** until a verifier’s local registry contains the `tokenId` (scenario 02, 05). We report numbers from **local in-process** and **multi-container Docker** runs separately. Docker measures **separate libp2p processes**, not geographic WAN delay. Scenario 14 measures a loopback mesh split. Scenario 16 is one public-path delay sample and is not part of `npm run experiment`. Scenario 17 is one loopback peer that recorded a revocation and did not relay it. A loss rate is **future work** (see `threat-model.md`). Scenario 18 is a local cost measurement of the issuance nonce search at 18 bits (20 trials, `findMs` median 54.298 ms, min 1.532 ms, max 379.014 ms, 0 expired) and is not part of `npm run experiment`'s Docker mode. Scenario 19 is a local stake gate over an in-process lock registry; `verify` reads a pinned snapshot and never dials a chain, and a snapshot older than `maxAgeMs` is refused as `root stake stale`.
 
 ---
 

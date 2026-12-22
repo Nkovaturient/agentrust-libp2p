@@ -102,6 +102,18 @@ import {
       this._capabilityScores = new Map()
       // challenge string → expiry ms for opt-in issuance work
       this._workChallenges = new Map()
+      // Opt-in stake gate. null = roots are accepted without a lock.
+      this._stakePolicy = null
+    }
+
+    /**
+     * Opt-in stake gate (scenario 19). A root that is not allowlisted must hold
+     * a live lock in the pinned snapshot, and this node must hold one before it
+     * signs anything. Pass null to disable (default).
+     * @param {object|null} policy — output of createStakePolicy()
+     */
+    setStakeRequirement (policy) {
+      this._stakePolicy = policy ?? null
     }
 
     /**
@@ -259,6 +271,11 @@ import {
         }
       }
 
+      if (this._stakePolicy) {
+        // Missing, slashed, expired, insufficient, or stale: this node may not sign.
+        if (this._stakePolicy.checkIssuer(this.peerId)) throw new Error('stake lock not active')
+      }
+
       const workBits = readIssueWorkBits()
       if (workBits != null) {
         if (workNonce == null || workChallenge == null
@@ -353,6 +370,19 @@ import {
         rotations,
         readIssueWorkBits()
       )
+      if (result.valid && this._stakePolicy) {
+        // Allowlisted roots are an existing verifier-local decision; stake is a
+        // second, separate gate and does not apply to them.
+        const rootIssuer = chain[0].issuer
+        const allowlisted = this._trustedRootIssuers?.has(rootIssuer) === true
+        if (!allowlisted) {
+          const blocked = this._stakePolicy.checkRoot(rootIssuer)
+          if (blocked) {
+            result.valid = false
+            result.reason = blocked
+          }
+        }
+      }
       console.log(`[TrustManager:${this._shortId()}] Verify chain from ${claimedSubject.slice(0, 12)}…: ${result.valid ? '✅ VALID' : '❌ INVALID'} — ${result.reason}`)
       return result
     }

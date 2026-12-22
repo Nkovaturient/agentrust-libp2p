@@ -148,8 +148,8 @@
 
 <!-- STATS -->
 <div class="stats fade-in">
-  <div class="stat"><div class="stat-n">18</div><div class="stat-l">Measured Scenarios <span style="font-size:10px;opacity:.7">(17 local + 1 public path)</span></div></div>
-  <div class="stat"><div class="stat-n">54</div><div class="stat-l">Unit Tests</div></div>
+  <div class="stat"><div class="stat-n">19</div><div class="stat-l">Measured Scenarios <span style="font-size:10px;opacity:.7">(18 local + 1 public path)</span></div></div>
+  <div class="stat"><div class="stat-n">58</div><div class="stat-l">Unit Tests</div></div>
   <div class="stat"><div class="stat-n">8</div><div class="stat-l">Max Delegation Depth</div></div>
   <div class="stat"><div class="stat-n">5</div><div class="stat-l">Docker Containers</div></div>
   <div class="stat"><div class="stat-n">0%</div><div class="stat-l">Forgery Accepted</div></div>
@@ -272,10 +272,10 @@
 
 <!-- EXPERIMENTS -->
 <section id="experiments" class="fade-in">
-  <div class="section-tag">18 Measured Scenarios</div>
+  <div class="section-tag">19 Measured Scenarios</div>
   <div class="sep"></div>
   <h2>What was <span class="hl">tested &amp; proven</span></h2>
-  <p class="lead">Every row is one scenario in <code style="font-family:monospace;color:var(--amber)">results/experiment-run-canonical.json</code> (18/18 passed) and one section in paper §6. Docker runs 01–05 only. Nothing here is a claim we did not run.</p>
+  <p class="lead">Every row is one scenario in <code style="font-family:monospace;color:var(--amber)">results/experiment-run-canonical.json</code> (19/19 passed) and one section in paper §6. Docker runs 01–05 only. Nothing here is a claim we did not run.</p>
   <table class="scenario-table">
     <thead><tr><th>#</th><th>Scenario</th><th>What it measures</th><th>Key metric</th></tr></thead>
     <tbody>
@@ -297,6 +297,7 @@
       <tr><td class="code">16</td><td><strong>Public-path delay</strong></td><td>One real public IPv4 path, verifier-local propagation time</td><td><code style="font-family:monospace;font-size:11px;color:#EF9F27">propagationMs 212.035</code>, pathRtt 206.395; one sample, not a loss rate</td></tr>
       <tr><td class="code">17</td><td><strong>Revocation not relayed</strong></td><td>Middle peer records the revocation and refuses to forward it</td><td>4 forwards suppressed; verifier still accepts; loopback, not a loss rate</td></tr>
       <tr><td class="code">18</td><td><strong>Issuance work cost</strong></td><td>Same SHA-256 search at 18 bits, 20 fresh challenges, 30 s lifetime</td><td>20/20 completed, 0 expired; median <code style="font-family:monospace;font-size:11px;color:#EF9F27">54.298 ms</code> (min 1.532, max 379.014); bigger smoke test, not a wall</td></tr>
+      <tr><td class="code">19</td><td><strong>Stake gate</strong></td><td>Verifier requires a slashable lock for a root it did not allowlist</td><td>Unstaked → <code style="font-family:monospace;font-size:11px;color:#EF9F27">root stake missing</code>; expired and slashed rejected; slashed root cannot sign; in-process registry, not a chain</td></tr>
     </tbody>
   </table>
 
@@ -336,7 +337,7 @@
       </a>
       <figcaption>
         <div class="sph">4 — Unit tests</div>
-        <div class="spsub"><code style="font-family:monospace;font-size:11px">npm test</code>: 18 suites, 54 tests passed. Includes <code style="font-family:monospace;font-size:11px">issuance-work-cost.test.js</code>, which checks that an 8-bit nonce fails an 18-bit target.</div>
+        <div class="spsub"><code style="font-family:monospace;font-size:11px">npm test</code>: 19 suites, 58 tests passed. Includes <code style="font-family:monospace;font-size:11px">stake.test.js</code> and <code style="font-family:monospace;font-size:11px">issuance-work-cost.test.js</code>.</div>
       </figcaption>
     </figure>
     <figure class="shot">
@@ -345,7 +346,7 @@
       </a>
       <figcaption>
         <div class="sph">5 — Submission gate</div>
-        <div class="spsub"><code style="font-family:monospace;font-size:11px">npm run verify</code> in one run: 54 tests, then <code style="font-family:monospace;font-size:11px">PASS 01</code>–<code style="font-family:monospace;font-size:11px">18</code> from the local experiment, then the canonical check <code style="font-family:monospace;font-size:11px">allPassed=true (local, 18 scenarios)</code>. The 18-bit median printed here is that run, not the committed 54.298 ms.</div>
+        <div class="spsub"><code style="font-family:monospace;font-size:11px">npm run verify</code> in one run: 54 tests, then <code style="font-family:monospace;font-size:11px">PASS 01</code>–<code style="font-family:monospace;font-size:11px">18</code> from the local experiment, then the canonical check <code style="font-family:monospace;font-size:11px">allPassed=true (local, 19 scenarios)</code>. The 18-bit median printed here is that run, not the committed 54.298 ms.</div>
       </figcaption>
     </figure>
     <figure class="shot">
@@ -392,12 +393,12 @@
     <thead><tr><th>Claim group</th><th>Command</th><th>File → field</th></tr></thead>
     <tbody>
       <tr><td>01–05 spine, Docker mesh</td><td><code style="font-family:monospace;font-size:11px">npm run experiment</code> · <code style="font-family:monospace;font-size:11px">docker compose -f docker/docker-compose.yml up --build</code></td><td><code style="font-family:monospace;font-size:11px">results/experiment-run-canonical.json</code> · <code style="font-family:monospace;font-size:11px">results/experiment-run-canonical-docker.json</code></td></tr>
-      <tr><td>06–15, 17, 18 (local)</td><td><code style="font-family:monospace;font-size:11px">npm run experiment</code></td><td>canonical → <code style="font-family:monospace;font-size:11px">scenarios[].metrics</code> per id</td></tr>
-      <tr><td>18-bit work cost</td><td><code style="font-family:monospace;font-size:11px">npm run experiment</code></td><td>canonical → <code style="font-family:monospace;font-size:11px">18-issuance-cost.metrics.findMs</code>, <code style="font-family:monospace;font-size:11px">.expired</code></td></tr>
+      <tr><td>06–15, 17, 18, 19 (local)</td><td><code style="font-family:monospace;font-size:11px">npm run experiment</code></td><td>canonical → <code style="font-family:monospace;font-size:11px">scenarios[].metrics</code> per id</td></tr>
+      <tr><td>18-bit work cost</td><td><code style="font-family:monospace;font-size:11px">npm run experiment</code></td><td>canonical → <code style="font-family:monospace;font-size:11px">18-issuance-cost.metrics.findMs</code>, <code style="font-family:monospace;font-size:11px">.expired</code>; <code style="font-family:monospace;font-size:11px">19-stake-gate.metrics.rejectReasons</code></td></tr>
       <tr><td>16 public path</td><td><code style="font-family:monospace;font-size:11px">npm run experiment:wan</code> + <code style="font-family:monospace;font-size:11px">npm run experiment:wan-issuer</code></td><td>canonical → <code style="font-family:monospace;font-size:11px">16-wan-revocation-delay.metrics.propagationMs</code></td></tr>
       <tr><td>Latency medians</td><td><code style="font-family:monospace;font-size:11px">npm run experiment:bench</code></td><td><code style="font-family:monospace;font-size:11px">results/bench-summary.json</code> · <code style="font-family:monospace;font-size:11px">medianOfPerRunMedians</code></td></tr>
-      <tr><td>Unit tests</td><td><code style="font-family:monospace;font-size:11px">npm test</code></td><td>54 tests, 18 suites; logs to stdout</td></tr>
-      <tr><td>Submission gate</td><td><code style="font-family:monospace;font-size:11px">npm run verify</code></td><td>prints <code style="font-family:monospace;font-size:11px">[verify] canonical … allPassed=true (local, 18 scenarios)</code></td></tr>
+      <tr><td>Unit tests</td><td><code style="font-family:monospace;font-size:11px">npm test</code></td><td>58 tests, 19 suites; logs to stdout</td></tr>
+      <tr><td>Submission gate</td><td><code style="font-family:monospace;font-size:11px">npm run verify</code></td><td>prints <code style="font-family:monospace;font-size:11px">[verify] canonical … allPassed=true (local, 19 scenarios)</code></td></tr>
     </tbody>
   </table>
 </section>
@@ -449,12 +450,13 @@
       <div class="bench-label" style="margin-top:8px">Spread is the geometric draw. More hash rate finishes sooner: a bigger smoke test, not a difficulty wall.</div>
     </div>
     <div class="bench-card">
-      <h4>Test suite — 54 unit tests</h4>
-      <div class="bench-label">npm test · Jest · 18 suites</div>
+      <h4>Test suite — 58 unit tests</h4>
+      <div class="bench-label">npm test · Jest · 19 suites</div>
       <div class="bar-row"><div class="bar-meta"><span class="bar-name">Capability, delegation, Peer ID keys</span><span class="bar-val">✓</span></div><div class="bar-track"><div class="bar-fill" style="width:100%"></div></div></div>
       <div class="bar-row"><div class="bar-meta"><span class="bar-name">Policy: limits, allowlist, work</span><span class="bar-val">✓</span></div><div class="bar-track"><div class="bar-fill" style="width:100%"></div></div></div>
       <div class="bar-row"><div class="bar-meta"><span class="bar-name">Revocation log, split, drop</span><span class="bar-val">✓</span></div><div class="bar-track"><div class="bar-fill" style="width:100%"></div></div></div>
       <div class="bar-row"><div class="bar-meta"><span class="bar-name">18-bit work cost relation</span><span class="bar-val">✓</span></div><div class="bar-track"><div class="bar-fill" style="width:100%"></div></div></div>
+      <div class="bar-row"><div class="bar-meta"><span class="bar-name">Stake gate on roots</span><span class="bar-val">✓</span></div><div class="bar-track"><div class="bar-fill" style="width:100%"></div></div></div>
     </div>
   </div>
 </section>
@@ -507,12 +509,12 @@
     <div class="alabel">Abstract — AgenTrust: Agentic Trust Structures for libp2p</div>
     <p>libp2p provides authenticated peer identity through PeerID and Noise, but places authorization entirely in the application layer. As autonomous agent nodes increasingly coordinate over peer-to-peer meshes, the absence of a standard verifiable authorization primitive creates a critical gap: agents cannot delegate permissions, verify capabilities offline, or revoke grants without introducing a central authority.</p>
     <p style="margin-top:12px">We present AgenTrust — an application-layer capability system built exclusively on primitives libp2p already ships. AgenTrust issues Ed25519 capability tokens bound to PeerIDs, supports transitive delegation chains up to depth 8, enables offline verification without round-trips to the original issuer, and propagates revocations as issuer-signed events on GossipSub.</p>
-    <p style="margin-top:12px">We evaluate the system across seventeen local experiment scenarios plus one public-path delay, on a local in-process harness and a five-container Docker testnet, reporting per-depth verification latency, revocation propagation timing, attack rejection rates, issuance-work cost, and one loopback peer that recorded a revocation and did not relay it. Our contribution is not new cryptography but integration evidence: the same Ed25519 keys used for PeerID can anchor a UCAN-inspired capability chain, and the same GossipSub mesh used for consensus can carry revocations — yielding trust-as-infrastructure for agent-native libp2p with no additional network dependencies.</p>
+    <p style="margin-top:12px">We evaluate the system across eighteen local experiment scenarios plus one public-path delay, on a local in-process harness and a five-container Docker testnet, reporting per-depth verification latency, revocation propagation timing, attack rejection rates, issuance-work cost, and one loopback peer that recorded a revocation and did not relay it. Our contribution is not new cryptography but integration evidence: the same Ed25519 keys used for PeerID can anchor a UCAN-inspired capability chain, and the same GossipSub mesh used for consensus can carry revocations — yielding trust-as-infrastructure for agent-native libp2p with no additional network dependencies.</p>
   </div>
   <div class="card-grid">
     <div class="card"><h3>§1–3 — Problem &amp; Model</h3><p>Identity vs authorization split. Threat model: forgery, replay, Sybil, delegation abuse. Capability token format and semantics.</p><span class="tag tag-done">Draft complete</span></div>
     <div class="card"><h3>§4–5 — Protocol &amp; Implementation</h3><p>Issue / delegate / verify / revoke protocol spec. TrustManager design. GossipSub revocation propagation path.</p><span class="tag tag-done">Draft complete</span></div>
-    <div class="card"><h3>§6 — Evaluation</h3><p>Reports only <em>measured</em> results: scenarios 01–18, per-depth timings, Docker mesh propagation, 18-bit issuance cost. All raw JSON in /results.</p><span class="tag tag-done">Measured results</span></div>
+    <div class="card"><h3>§6 — Evaluation</h3><p>Reports only <em>measured</em> results: scenarios 01–19, per-depth timings, Docker mesh propagation, 18-bit issuance cost, a local stake gate. All raw JSON in /results.</p><span class="tag tag-done">Measured results</span></div>
     <div class="card"><h3>§7 — Future Work</h3><p>Stake with a real on-chain asset. Peer ID rotation. Published reputation. A ZK proof of an Ed25519 chain. A revocation loss rate.</p><span class="tag tag-plan">Honest scope</span></div>
   </div>
   <div style="margin-top:24px"><a class="btn-primary" href="https://github.com/Nkovaturient/agentrust-libp2p/blob/main/paper/Agentrust-Libp2p.md" target="_blank">Read paper draft on GitHub →</a></div>
@@ -537,11 +539,12 @@
       <div class="claim-row"><span class="claim-icon">✅</span><div><div class="claim-title">Verifier-local policy: allowlist, transitive issuance</div><div class="claim-desc">Scenarios 07 and 08 reject a valid-signature stranger root.</div></div></div>
       <div class="claim-row"><span class="claim-icon">✅</span><div><div class="claim-title">Issuance work bound to a live challenge</div><div class="claim-desc">Scenarios 15 and 18: 18-bit search, 20/20 inside 30 s, median 54.298 ms on one CPU.</div></div></div>
       <div class="claim-row"><span class="claim-icon">✅</span><div><div class="claim-title">One public-path revocation delay</div><div class="claim-desc">Scenario 16: 212.035 ms over a real public IPv4 path. One sample.</div></div></div>
+      <div class="claim-row"><span class="claim-icon">✅</span><div><div class="claim-title">Stake gate refuses an unstaked or slashed root</div><div class="claim-desc">Scenario 19: policy logic and token consequence, measured on an in-process registry.</div></div></div>
     </div>
     <div>
       <h3 style="font-size:14px;color:var(--amber);margin-bottom:14px;">🔬 Future Roadmap</h3>
       <div class="claim-row"><span class="claim-icon">🔬</span><div><div class="claim-title">ZK proof of an Ed25519 libp2p chain</div><div class="claim-desc">Scenario 13 proves a separate two-signature Pasta-curve chain. Presented Ed25519 chains stay visible (§6.9).</div></div></div>
-      <div class="claim-row"><span class="claim-icon">🔬</span><div><div class="claim-title">Economic Sybil resistance (stake)</div><div class="claim-desc">Rate limit, allowlist and CPU work only. No slashable on-chain lock.</div></div></div>
+      <div class="claim-row"><span class="claim-icon">🔬</span><div><div class="claim-title">A real on-chain slashable lock</div><div class="claim-desc">Scenario 19 uses an in-process registry. No arbiter, no slashing evidence, no stake calibration.</div></div></div>
       <div class="claim-row"><span class="claim-icon">🔬</span><div><div class="claim-title">Rotating the libp2p Peer ID itself</div><div class="claim-desc">Scenario 10 is one presented subject link; the node's Peer ID does not change.</div></div></div>
       <div class="claim-row"><span class="claim-icon">🔬</span><div><div class="claim-title">Revocation loss rate</div><div class="claim-desc">Scenario 17 is one loopback dropper, scenario 16 one public delay. No loss rate.</div></div></div>
       <div class="claim-row"><span class="claim-icon">🔬</span><div><div class="claim-title">WAN / adversarial conditions</div><div class="claim-desc">Docker proves multi-process; not continent-scale partitions.</div></div></div>

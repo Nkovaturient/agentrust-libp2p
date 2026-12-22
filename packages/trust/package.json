@@ -15,6 +15,7 @@
     "./delegation": "./src/delegation.js",
     "./sybil": "./src/sybil.js",
     "./zk": "./src/zkChain.js",
-    "./work": "./src/work.js"
+    "./work": "./src/work.js",
+    "./stake": "./src/stake.js"
   }
 }
