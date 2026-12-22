@@ -17,10 +17,12 @@
         "experiment:bench": "node scripts/bench-experiments.mjs",
         "docker:env": "node docker/scripts/gen-testnet-env.mjs",
         "dev": "node packages/node/src/index.js",
-        "experiment:stake": "node scripts/run-stake-sample.mjs"
+        "experiment:stake": "node scripts/run-stake-sample.mjs",
+        "experiment:stake:public": "node scripts/run-stake-public.mjs"
     },
     "devDependencies": {
-        "jest": "^29.7.0"
+        "jest": "^29.7.0",
+        "viem": "^2.58.15"
     },
     "engines": {
         "node": ">=22.0.0"

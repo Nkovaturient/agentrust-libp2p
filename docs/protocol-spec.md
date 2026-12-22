@@ -26,6 +26,8 @@
 | Stake gate on roots | Verifier-local `setStakeRequirement` over a pinned lock snapshot | 19 (local); in-process registry, not a chain |
 | Stake sample on a contract | Same policy, snapshot read from `StakeLock.sol` over JSON-RPC | 20 (one anvil sample); no public network |
 | Slashing evidence | `evidenceHash` over a canonical double-issue envelope; verifier recomputes offline | 21 (local); binds the hash, does not judge it |
+| Arbiter threshold | K-of-N distinct arbiter approvals + dispute window before `settle` | 23 (anvil); set is a constructor choice |
+| Public-network gate | Same gate on Base Sepolia, confirmations pinned in the snapshot | 22 (fork-verified; public row needs a funded key) |
 | Public-path revocation delay | Verifier-local time from the revoke request until the local registry has the token | 16 (one public sample); not a loss rate |
 | Received revocation not relayed | Middle mesh peer records the event and does not forward it | 17 (local loopback); not a loss rate |
 

@@ -239,7 +239,7 @@
         "attacks": {
           "forgery": {
             "rejected": true,
-            "probeReason": "Signature mismatch \u2014 key does not match claimed issuer",
+            "probeReason": "Signature mismatch — key does not match claimed issuer",
             "verifyReason": "Token at index 0: Invalid signature on token 049f49bd-96fb-4b78-b65f-eae692a92ee0"
           },
           "theft": {
@@ -597,37 +597,6 @@
       "measuredNodeVersion": "v24.10.0"
     },
     {
-      "id": "20-stake-sample",
-      "result": {
-        "passed": true,
-        "reason": "one anvil deployment of StakeLock: an unstaked root was refused as root stake missing, accepted after 0.001 ETH was locked on chain, and refused as root stake slashed after the arbiter proposed a slash carrying a double-issue evidence hash; the slashed root could not sign; the contract binds the evidence hash and does not judge it; one sample of plumbing, not a cost, liveness, or finality claim"
-      },
-      "metrics": {
-        "public": false,
-        "chain": "anvil",
-        "chainId": 31337,
-        "contract": "0x5FbDB2315678afecb367f032d93F642f64180aa3",
-        "blockNumber": 3,
-        "blockHash": "0xcf786c2db06ed258989fcb4cb3629879bbd32e933e1409464131c924210c6be2",
-        "bondWei": 1000000000000000,
-        "lockSeconds": 3600,
-        "unstakedRejected": true,
-        "stakedAccepted": true,
-        "slashedRejected": true,
-        "slashedMintBlocked": true,
-        "evidenceOnChain": true,
-        "evidenceHash": "0xf6ccaae937ee52f230c098f5acd85ac5b9ab61677fa402cf57360c4060b87d13",
-        "evidenceKind": "double-issue",
-        "disputeWindowSeconds": 86400,
-        "rejectReasons": {
-          "unstaked": "root stake missing",
-          "slashed": "root stake slashed"
-        },
-        "measuredAt": "2026-12-22T18:13:37.122Z",
-        "measuredNodeVersion": "v24.10.0"
-      }
-    },
-    {
       "id": "21-slash-evidence",
       "result": {
         "passed": true,
@@ -656,11 +625,113 @@
       },
       "measuredFromRunId": "2026-12-22T18-24-36-989Z",
       "measuredNodeVersion": "v24.10.0"
+    },
+    {
+      "id": "20-stake-sample",
+      "result": {
+        "passed": true,
+        "reason": "one anvil deployment of StakeLock: an unstaked root was refused as root stake missing, accepted after 0.001 ETH was locked on chain, and refused as root stake slashed after the arbiter proposed a slash carrying a double-issue evidence hash; the slashed root could not sign; the contract binds the evidence hash and does not judge it; one sample of plumbing, not a cost, liveness, or finality claim"
+      },
+      "metrics": {
+        "public": false,
+        "chain": "anvil",
+        "chainId": 31337,
+        "contract": "0x5FbDB2315678afecb367f032d93F642f64180aa3",
+        "blockNumber": 3,
+        "blockHash": "0x25d2e78e4afc9cd80018a30953eda54a082bf5b5e899b8b0d4629cab211416cf",
+        "bondWei": 1000000000000000,
+        "lockSeconds": 3600,
+        "unstakedRejected": true,
+        "stakedAccepted": true,
+        "slashedRejected": true,
+        "slashedMintBlocked": true,
+        "evidenceOnChain": true,
+        "evidenceHash": "0x791d05064c2470815f5699c4600fa413d81b55cb85c5daabd811c64152b585e6",
+        "evidenceKind": "double-issue",
+        "disputeWindowSeconds": 86400,
+        "rejectReasons": {
+          "unstaked": "root stake missing",
+          "slashed": "root stake slashed"
+        },
+        "measuredAt": "2026-12-22T18:53:32.309Z",
+        "measuredNodeVersion": "v24.10.0"
+      }
+    },
+    {
+      "id": "23-arbiter-threshold",
+      "result": {
+        "passed": true,
+        "reason": "one anvil deployment with a 2-of-3 arbiter set: a single approval could not settle (threshold not met), a second distinct arbiter approval plus the elapsed dispute window settled the bond, and a challenge inside the window cancelled a pending slash so settle reverted; the arbiter set is a constructor choice and the proceeds go to one treasury address, so this measures the threshold mechanism, not decentralised justice"
+      },
+      "metrics": {
+        "public": false,
+        "chain": "anvil",
+        "contract": "0x9fE46736679d2D9a65F0992F2272dE9f3c7fa6e0",
+        "arbiters": 3,
+        "threshold": 2,
+        "approvalsBeforeSettle": 2,
+        "requiredApprovals": 2,
+        "disputeWindowSeconds": 86400,
+        "bondWei": 1000000000000000,
+        "thresholdRefusedEarlySettle": true,
+        "thresholdSettled": true,
+        "challengeCancelled": true,
+        "measuredAt": "2026-12-22T18:53:32.809Z",
+        "measuredNodeVersion": "v24.10.0"
+      }
+    },
+    {
+      "id": "22-stake-public-sample",
+      "result": {
+        "passed": true,
+        "reason": "one Base Sepolia deployment of StakeLock: an unstaked root was refused as root stake missing, accepted after 0.001 ETH was locked on a public testnet, and refused as root stake slashed after the arbiter proposed a slash carrying a double-issue evidence hash; two confirmations per transaction; one sample of plumbing on a testnet, not a cost curve, a liveness bound, or finality"
+      },
+      "metrics": {
+        "public": true,
+        "chain": "base-sepolia",
+        "chainId": 84532,
+        "contract": "0x4473141f58aabaf4b47c7a74cf1920321fb26cfb",
+        "arbiterIsDeployer": true,
+        "confirmations": 2,
+        "bondWei": 1000000000000000,
+        "bondEth": "0.001",
+        "lockSeconds": 3600,
+        "disputeWindowSeconds": 86400,
+        "blockNumber": 75221439,
+        "blockHash": "0xbbe9bb778c9503af482a8d1da5828a648ca37768e71348a29725f980f001323e",
+        "lockBlockNumber": 75221419,
+        "slashBlockNumber": 75221434,
+        "deployBlockNumber": 75221406,
+        "deployTxHash": "0xeeb21765f023a5e39cda0240935a7bb419c4f7d5e9863cdae49ebef71654c61d",
+        "lockTxHash": "0xdd9d0bcd456ea3238abb0277891bb6ac1e1dffbe5a28abe891d8b9eb3c1c1b9c",
+        "slashTxHash": "0x86bcf9d9bf9bca157d7341ad0ce7a1292a1c98f7773f86620bd7cab28c00acb4",
+        "gasUsedLock": 68453,
+        "gasUsedSlash": 147666,
+        "gasUsedDeploy": 935992,
+        "effectiveGasPriceWei": 6000000,
+        "latencyMs": {
+          "deploy": 782,
+          "lock": 820,
+          "slash": 920
+        },
+        "unstakedRejected": true,
+        "stakedAccepted": true,
+        "slashedRejected": true,
+        "evidenceOnChain": true,
+        "evidenceKind": "double-issue",
+        "evidenceHash": "0xa1ad4ce31f1fe5d0437e0c1caeb34df34d557e9582891a6c6cd9eaedc5db9a43",
+        "rejectReasons": {
+          "unstaked": "root stake missing",
+          "slashed": "root stake slashed"
+        },
+        "measuredAt": "2026-12-22T19:02:37.226Z",
+        "measuredNodeVersion": "v24.10.0"
+      }
     }
   ],
   "summary": {
-    "total": 21,
-    "passed": 21,
+    "total": 23,
+    "passed": 23,
     "failed": 0,
     "allPassed": true,
     "finishedAt": "2026-10-29T20:27:16.228Z"

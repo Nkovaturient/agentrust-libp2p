@@ -35,6 +35,13 @@ const DISPUTE_WINDOW_SECONDS = 86400
 // Signing uses the node's unlocked accounts, so no key material is stored here.
 const DEPLOYER_ADDR = '0xf39Fd6e51aad88F6F4ce6aB8827279cffFb92266'
 const ARBITER = '0x70997970C51812dc3A010C7d01b50e0d17dc79C8'
+// 2-of-3 arbiter set for the threshold checks (anvil accounts 1, 2, 3).
+const ARBITER_SET = [
+  '0x70997970C51812dc3A010C7d01b50e0d17dc79C8',
+  '0x3C44CdDdB6a900fa2b585dd299e03d12FA4293BC',
+  '0x90F79bf6EB2c4f870365E785982E1f101E93b906'
+]
+const THRESHOLD = 2
 
 const sh = (cmd, args, cwd = root) => {
   const out = spawnSync(cmd, args, { cwd, encoding: 'utf8', env: { ...process.env, PATH: `${process.env.HOME}/.foundry/bin:${process.env.PATH}` } })
@@ -47,6 +54,28 @@ const castSend = (from, ...args) => sh('cast', ['send', ...args, '--unlocked', '
 async function party () {
   const privateKey = await generateKeyPair('Ed25519')
   return { peerId: peerIdFromPrivateKey(privateKey).toString(), privateKey }
+}
+
+const castTry = (...args) => {
+  const out = spawnSync('cast', [...args, '--rpc-url', RPC, '--json'], {
+    encoding: 'utf8',
+    env: { ...process.env, PATH: `${process.env.HOME}/.foundry/bin:${process.env.PATH}` }
+  })
+  return { ok: out.status === 0, stderr: (out.stderr || '') + (out.stdout || '') }
+}
+
+const rpc = async (method, params = []) => {
+  const res = await fetch(RPC, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ jsonrpc: '2.0', id: 1, method, params })
+  })
+  return (await res.json()).result
+}
+
+const chainTime = async () => {
+  const block = await rpc('eth_getBlockByNumber', ['latest', false])
+  return Number(BigInt(block.timestamp))
 }
 
 async function waitForRpc (timeoutMs = 20_000) {
@@ -78,7 +107,7 @@ async function main () {
     const deployed = sh('forge', [
       'create', 'src/StakeLock.sol:StakeLock',
       '--rpc-url', RPC, '--unlocked', '--from', DEPLOYER_ADDR, '--broadcast',
-      '--constructor-args', ARBITER, String(DISPUTE_WINDOW_SECONDS)
+      '--constructor-args', `[${ARBITER}]`, '1', String(DISPUTE_WINDOW_SECONDS)
     ], resolve(root, 'contracts'))
     const contract = deployed.match(/Deployed to:\s*(0x[0-9a-fA-F]{40})/)?.[1]
     if (!contract) throw new Error(`could not read deployed address from: ${deployed}`)
@@ -167,10 +196,87 @@ async function main () {
       }
     }
 
+    // 4 — arbiter threshold: 2-of-3 must approve before the bond moves.
+    const thresholdDeploy = sh('forge', [
+      'create', 'src/StakeLock.sol:StakeLock',
+      '--rpc-url', RPC, '--unlocked', '--from', DEPLOYER_ADDR, '--broadcast',
+      '--constructor-args', `[${ARBITER_SET.join(',')}]`, String(THRESHOLD), String(DISPUTE_WINDOW_SECONDS)
+    ], resolve(root, 'contracts'))
+    const thresholdContract = thresholdDeploy.match(/Deployed to:\s*(0x[0-9a-fA-F]{40})/)?.[1]
+    if (!thresholdContract) throw new Error('threshold contract deploy failed')
+
+    const thresholdParty = await party()
+    const thresholdHash = peerIdHash(thresholdParty.peerId)
+    castSend(DEPLOYER_ADDR, thresholdContract, 'lock(bytes32,uint64)', thresholdHash, String(await chainTime() + LOCK_SECONDS), '--value', LOCK_VALUE)
+
+    const evidence2 = buildDoubleIssueEvidence([
+      (await new TrustManager({ ...thresholdParty, libp2p: null }).issue({ subjectPeerId: subject, action: 'relay:forward', delegatable: false }))[0],
+      (await new TrustManager({ ...thresholdParty, libp2p: null }).issue({ subjectPeerId: subject, action: 'relay:forward', delegatable: false }))[0]
+    ])
+
+    castSend(ARBITER_SET[1], thresholdContract, 'slash(bytes32,uint256,bytes32)', thresholdHash, String(MIN_UNITS), evidence2.evidenceHash)
+    await rpc('anvil_increaseTime', [DISPUTE_WINDOW_SECONDS + 1])
+    await rpc('anvil_mine', [])
+    const earlySettle = castTry('send', thresholdContract, 'settle(bytes32)', thresholdHash, '--unlocked', '--from', DEPLOYER_ADDR)
+    const thresholdRefusedEarlySettle = earlySettle.ok === false && /threshold not met/.test(earlySettle.stderr)
+
+    castSend(ARBITER_SET[2], thresholdContract, 'slash(bytes32,uint256,bytes32)', thresholdHash, String(MIN_UNITS), evidence2.evidenceHash)
+    const approvalsRaw = await rpc('eth_call', [{ to: thresholdContract, data: '0x304803cd' + thresholdHash.slice(2) }, 'latest'])
+    const approvalsBeforeSettle = (typeof approvalsRaw === 'string' && approvalsRaw.length >= 130)
+      ? Number(BigInt('0x' + approvalsRaw.slice(2, 66)))
+      : null
+    const requiredApprovals = (typeof approvalsRaw === 'string' && approvalsRaw.length >= 130)
+      ? Number(BigInt('0x' + approvalsRaw.slice(66, 130)))
+      : null
+    const settle = castTry('send', thresholdContract, 'settle(bytes32)', thresholdHash, '--unlocked', '--from', DEPLOYER_ADDR)
+    const thresholdSettled = settle.ok === true
+
+    // 5 — a challenge inside the window cancels a pending slash.
+    const challengeHash = peerIdHash((await party()).peerId)
+    castSend(DEPLOYER_ADDR, thresholdContract, 'lock(bytes32,uint64)', challengeHash, String(await chainTime() + LOCK_SECONDS), '--value', LOCK_VALUE)
+    const evidence3 = buildDoubleIssueEvidence([
+      (await new TrustManager({ ...thresholdParty, libp2p: null }).issue({ subjectPeerId: subject, action: 'relay:forward', delegatable: false }))[0],
+      (await new TrustManager({ ...thresholdParty, libp2p: null }).issue({ subjectPeerId: subject, action: 'relay:forward', delegatable: false }))[0]
+    ])
+    castSend(ARBITER_SET[1], thresholdContract, 'slash(bytes32,uint256,bytes32)', challengeHash, String(MIN_UNITS), evidence3.evidenceHash)
+    castSend(DEPLOYER_ADDR, thresholdContract, 'challenge(bytes32,bytes32)', challengeHash, evidence3.evidenceHash)
+    await rpc('anvil_increaseTime', [DISPUTE_WINDOW_SECONDS + 1])
+    await rpc('anvil_mine', [])
+    const settleAfterChallenge = castTry('send', thresholdContract, 'settle(bytes32)', challengeHash, '--unlocked', '--from', DEPLOYER_ADDR)
+    const challengeCancelled = settleAfterChallenge.ok === false && /no pending slash/.test(settleAfterChallenge.stderr)
+
+    const thresholdPassed = thresholdRefusedEarlySettle && thresholdSettled && challengeCancelled
+    const thresholdRow = {
+      id: '23-arbiter-threshold',
+      result: {
+        passed: thresholdPassed,
+        reason: thresholdPassed
+          ? 'one anvil deployment with a 2-of-3 arbiter set: a single approval could not settle (threshold not met), a second distinct arbiter approval plus the elapsed dispute window settled the bond, and a challenge inside the window cancelled a pending slash so settle reverted; the arbiter set is a constructor choice and the proceeds go to one treasury address, so this measures the threshold mechanism, not decentralised justice'
+          : `earlySettle=${thresholdRefusedEarlySettle} settled=${thresholdSettled} challenged=${challengeCancelled}`
+      },
+      metrics: {
+        public: false,
+        chain: 'anvil',
+        contract: thresholdContract,
+        arbiters: ARBITER_SET.length,
+        threshold: THRESHOLD,
+        approvalsBeforeSettle,
+        requiredApprovals,
+        disputeWindowSeconds: DISPUTE_WINDOW_SECONDS,
+        bondWei: MIN_UNITS,
+        thresholdRefusedEarlySettle,
+        thresholdSettled,
+        challengeCancelled,
+        measuredAt: new Date().toISOString(),
+        measuredNodeVersion: process.version
+      }
+    }
+
     const canonicalPath = resolve(root, 'results/experiment-run-canonical.json')
     const canonical = JSON.parse(readFileSync(canonicalPath, 'utf8'))
-    const rows = (canonical.scenarios ?? []).filter(s => s.id !== row.id)
+    const rows = (canonical.scenarios ?? []).filter(s => s.id !== row.id && s.id !== thresholdRow.id)
     rows.push(row)
+    rows.push(thresholdRow)
     canonical.scenarios = rows
     canonical.summary = {
       ...canonical.summary,
@@ -182,9 +288,10 @@ async function main () {
     writeFileSync(canonicalPath, JSON.stringify(canonical, null, 2) + '\n')
 
     console.log(passed ? 'PASS  20-stake-sample' : 'FAIL  20-stake-sample', '—', row.result.reason)
+    console.log(thresholdPassed ? 'PASS  23-arbiter-threshold' : 'FAIL  23-arbiter-threshold', '—', thresholdRow.result.reason)
     console.log(`[stake-sample] contract ${contract} at block ${row.metrics.blockNumber} (chainId ${row.metrics.chainId})`)
     console.log(`[stake-sample] appended to ${canonicalPath}`)
-    if (!passed) process.exitCode = 1
+    if (!passed || !thresholdPassed) process.exitCode = 1
   } finally {
     anvil.kill('SIGTERM')
   }
