@@ -3,7 +3,7 @@
  * AgentTrust — Experiment orchestrator.
  *
  * Runs scenarios against five agents and writes structured JSON to results/.
- * Local mode runs 01–15 and 17. Docker mode keeps 01–05 (issuer-process env and
+ * Local mode runs 01–15, 17, and 18. Docker mode keeps 01–05 (issuer-process env and
  * verifier allowlist cannot be toggled mid-suite over HTTP without new routes).
  *
  * Modes (AGENTRUST_MODE):
@@ -41,6 +41,7 @@ import { runScenario13 }            from './scenario-13-zk-chain.js'
 import { runScenario14 }            from './scenario-14-revocation-eclipse.js'
 import { runScenario15 }            from './scenario-15-issuance-work.js'
 import { runScenario17 }            from './scenario-17-revocation-drop.js'
+import { runScenario18 }            from './scenario-18-issuance-cost.js'
 
 const __dirname = dirname(fileURLToPath(import.meta.url))
 
@@ -96,6 +97,7 @@ async function main () {
     scenarios.push(['14: Revocation Eclipse', () => runScenario14({ issuer, verifier, attacker })])
     scenarios.push(['15: Issuance Work', () => runScenario15({ issuer })])
     scenarios.push(['17: Revocation Drop', () => runScenario17({ issuer, verifier })])
+    scenarios.push(['18: Issuance Cost', () => runScenario18()])
   }
 
   for (const [title, run] of scenarios) {

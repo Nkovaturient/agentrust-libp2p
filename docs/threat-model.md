@@ -60,6 +60,7 @@ We assume the adversary **cannot**:
 | Hidden chain proof | `scenario-13-zk-chain` | o1js accepts a two-signature chain and omits the intermediate key. Not an Ed25519 Peer ID proof |
 | Revocation mesh split | `scenario-14-revocation-eclipse` | Verifier has a mesh peer who is not the issuer and still accepts; sync then rejects. Loopback, not WAN |
 | Offline-precomputed issuance work | `scenario-15-issuance-work` | Issuer challenge must be live; nonce bound to issuer + subject. 8 bits is a smoke test |
+| Issuance work cost | `scenario-18-issuance-cost` | Same SHA-256 search at 18 bits: 20 of 20 completed inside 30 s, 0 expired, median 54.298 ms on one CPU. Bigger smoke test, not a difficulty wall |
 
 ---
 
@@ -73,7 +74,7 @@ We assume the adversary **cannot**:
 
 ## 4. Limitations Acknowledged
 
-1. **Economic Sybil resistance** (staking) is not implemented. An opt-in issuer-local `issue()` rate limit (`AGENTRUST_ISSUE_LIMIT` / `AGENTRUST_ISSUE_WINDOW_MS`) is a measured negative test of in-process policy only (`scenario-06-issuance-flood`, paper §6.6). Opt-in issuance work (`AGENTRUST_ISSUE_WORK_BITS`) requires a short-lived issuer challenge and a nonce bound to that issuer and subject (`scenario-15-issuance-work`, paper §6.15). Scenario 15 uses **8 bits as a smoke-test constant**, not a real-world difficulty. Work ground before the issuer's challenge, or for another issuer, is rejected. A well-resourced attacker can still grind after receiving a live challenge and inside its lifetime.
+1. **Economic Sybil resistance** (staking) is not implemented. An opt-in issuer-local `issue()` rate limit (`AGENTRUST_ISSUE_LIMIT` / `AGENTRUST_ISSUE_WINDOW_MS`) is a measured negative test of in-process policy only (`scenario-06-issuance-flood`, paper §6.6). Opt-in issuance work (`AGENTRUST_ISSUE_WORK_BITS`) requires a short-lived issuer challenge and a nonce bound to that issuer and subject (`scenario-15-issuance-work`, paper §6.15). Scenario 15 uses **8 bits as a smoke-test constant**, not a real-world difficulty. Work ground before the issuer's challenge, or for another issuer, is rejected. A well-resourced attacker can still grind after receiving a live challenge and inside its lifetime. Scenario 18 (`scenario-18-issuance-cost`, paper §6.18) raises the target to 18 bits for one measured run: 20 of 20 searches completed inside the 30 s challenge, 0 expired, `findMs` median 54.298 ms (min 1.532, max 379.014) on one CPU. A machine with more hash rate finishes sooner, so this is a bigger smoke test, not a wall.
 
 2. **Revocation propagation delay** means there is a window between revocation issuance and universal propagation during which a revoked token may be accepted. Scenario 14 measures that window on loopback when the verifier's mesh peer is not the issuer (paper §6.14). Scenario 16 records one public-path sample (`propagationMs` 212.035, `pathRttMs` 206.395). Scenario 17 records one loopback peer that received a revocation and did not relay it. Neither is a loss rate or a delivery bound.
 

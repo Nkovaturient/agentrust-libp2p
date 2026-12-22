@@ -525,11 +525,54 @@
       },
       "measuredFromRunId": "2026-12-21T18-18-54-860Z",
       "measuredNodeVersion": "v24.10.0"
+    },
+    {
+      "id": "18-issuance-cost",
+      "result": {
+        "passed": true,
+        "reason": "20 of 20 searches found an 18-bit nonce and each verified in one check; 0 hit the 30s challenge lifetime; median 54.298 ms (min 1.532, max 379.014) on this CPU; higher bits are more work, not economic Sybil resistance or stake"
+      },
+      "metrics": {
+        "workBits": 18,
+        "challengeMs": 30000,
+        "trials": 20,
+        "completed": 20,
+        "expired": 0,
+        "findMs": {
+          "samples": [
+            88.942,
+            1.532,
+            96.595,
+            15.954,
+            28.424,
+            11.117,
+            10.108,
+            127.117,
+            74.511,
+            51.324,
+            193.664,
+            325.069,
+            67.472,
+            379.014,
+            26.06,
+            45.157,
+            48.722,
+            220.296,
+            57.271,
+            46.086
+          ],
+          "median": 54.298,
+          "min": 1.532,
+          "max": 379.014
+        }
+      },
+      "measuredFromRunId": "2026-12-22T16-11-00-182Z",
+      "measuredNodeVersion": "v24.10.0"
     }
   ],
   "summary": {
-    "total": 17,
-    "passed": 17,
+    "total": 18,
+    "passed": 18,
     "failed": 0,
     "allPassed": true,
     "finishedAt": "2026-10-29T20:27:16.228Z"

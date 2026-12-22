@@ -6,6 +6,8 @@
 import { createHash, randomBytes } from 'crypto'
 
 const DEFAULT_CHALLENGE_MS = 30_000
+// Read the clock once every 1024 nonce attempts while a deadline is set.
+const CHECK_EVERY_MASK = 1023
 
 /**
  * @returns {number|null} leading zero bits, or null when the policy is off
@@ -62,11 +64,20 @@ export function hashMeetsWork ({ issuerPeerId, subjectPeerId, action, challenge,
 
 /**
  * Search for a nonce that meets the bit target. The caller supplies the challenge.
- * @returns {string}
+ *
+ * `deadline` is an optional `Date.now()` epoch-ms bound. When it is omitted the
+ * search stays unbounded. When it passes before a nonce is found, return null.
+ * The clock is read every CHECK_EVERY iterations so the loop stays hash-bound.
+ *
+ * @param {object} opts
+ * @param {number} [opts.deadline]
+ * @returns {string|null}
  */
-export function findWorkNonce ({ issuerPeerId, subjectPeerId, action, challenge, bits }) {
+export function findWorkNonce ({ issuerPeerId, subjectPeerId, action, challenge, bits, deadline }) {
+  const bounded = Number.isFinite(deadline)
   let n = 0
   while (true) {
+    if (bounded && (n & CHECK_EVERY_MASK) === 0 && Date.now() >= deadline) return null
     const nonce = n.toString(16)
     if (hashMeetsWork({ issuerPeerId, subjectPeerId, action, challenge, nonce, bits })) {
       return nonce

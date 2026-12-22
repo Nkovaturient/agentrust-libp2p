@@ -87,7 +87,7 @@ We are **not** claiming a full “trust stack” yet. Gossiped reputation, priva
 | Delegated trust | `delegation.js`, scenario 01/04 | Depths **1–8** accepted, **depth 9 rejected**, per-depth verify timings; spliced/tampered chains rejected |
 | Verifiable authorization | Chain verify, no issuer dial at verify time. Ed25519 issuer key comes from the Peer ID; opt-in root allowlist | `verifierConnectedToIssuer` is `false` (scenario 01). Scenario 07 rejects `untrusted root issuer` |
 | Revocation | `revocation.js` + GossipSub topic. Optional JSONL log and `syncRevocations` after a split | Pre/post accept/reject; **propagationMs** (local + Docker mesh); concurrent revoke (scenario 05). Partition heal is a loopback Jest test, not a §6 row |
-| Sybil resistance | Crypto (`sybil.js`, scenario 03); opt-in issuance work (scenario 15) | Forgery / theft rejected. Work is CPU cost with a live challenge, not stake |
+| Sybil resistance | Crypto (`sybil.js`, scenario 03); opt-in issuance work (scenario 15, cost measured at 18 bits in scenario 18) | Forgery / theft rejected. Work is CPU cost with a live challenge (median 54.298 ms at 18 bits on one CPU), not stake |
 | Reputation | Local score after a verified chain | Scenario 11: one point per token; stranger score stays 0. Gossip topic is unused |
 | Identity continuity | Not implemented | Key rotation breaks old tokens — documented limitation |
 | Privacy | Ed25519 disclosure; separate o1js proof | Scenario 09 counts Peer IDs. Scenario 12 rejects a hidden Peer ID. Scenario 13 proves a two-signature Pasta-curve chain and hides the intermediate key |
@@ -168,10 +168,10 @@ Not new cryptography — **integration**: same keys as Peer ID, revocation on **
 Smallest way to run **separate libp2p processes** and still drive scenarios reproducibly. HTTP is **lab remote control**; trust bytes are signed tokens + gossip revocations. Documented as non-production API.
 
 **What’s implemented?**  
-Trust package, shared experiment harness (`packages/experiments/lib/*`), fifteen local measured scenarios with structured metrics (depth 1–8 + depth 9 rejection, revocation timing, forgery/theft/extension attacks, chain-integrity negatives, concurrent revocation, issuer-local issuance flood, root-issuer allowlist, transitive issuance, chain disclosure, one-step subject rotation, local capability score, redacted-chain rejection, o1js hidden-chain proof, loopback revocation mesh split, challenge-bound issuance work), one public-path revocation delay (scenario 16: `propagationMs` 212.035, `pathRttMs` 206.395, one sample), one loopback peer that recorded a revocation and did not relay it (scenario 17, 4 suppressed forwards), `AGENTRUST_MODE=local|docker` (Docker runs 01–05), a Docker mesh with deterministic testnet identities, 52 unit tests, and a 5-run benchmark feeding paper §6.
+Trust package, shared experiment harness (`packages/experiments/lib/*`), seventeen local measured scenarios with structured metrics (depth 1–8 + depth 9 rejection, revocation timing, forgery/theft/extension attacks, chain-integrity negatives, concurrent revocation, issuer-local issuance flood, root-issuer allowlist, transitive issuance, chain disclosure, one-step subject rotation, local capability score, redacted-chain rejection, o1js hidden-chain proof, loopback revocation mesh split, challenge-bound issuance work, and the measured 18-bit search cost: 20 of 20 completed, 0 expired, `findMs` median 54.298 ms, min 1.532 ms, max 379.014 ms), one public-path revocation delay (scenario 16: `propagationMs` 212.035, `pathRttMs` 206.395, one sample), one loopback peer that recorded a revocation and did not relay it (scenario 17, 4 suppressed forwards), `AGENTRUST_MODE=local|docker` (Docker runs 01–05), a Docker mesh with deterministic testnet identities, 54 unit tests, and a 5-run benchmark feeding paper §6.
 
 **What must still be researched / proved (not in current plan scope)?**  
-Shared/distributed root-of-trust (scenario 07 is verifier-local only); stake with a real on-chain asset (scenario 15 is CPU cost with a short-lived challenge, not economic Sybil); a revocation loss rate (scenario 17 is one loopback peer that received a revocation and did not relay it, not a loss rate); peer scoring tied to capabilities; a zero-knowledge proof of an Ed25519 delegation chain (scenario 13 proves a separate two-signature o1js chain); rotating the libp2p Peer ID itself (scenario 10 is one presented subject link). Tracker: `docs/STATUS.md`.
+Shared/distributed root-of-trust (scenario 07 is verifier-local only); stake with a real on-chain asset (scenarios 15 and 18 are CPU cost with a short-lived challenge, not economic Sybil); a revocation loss rate (scenario 17 is one loopback peer that received a revocation and did not relay it, not a loss rate); peer scoring tied to capabilities; a zero-knowledge proof of an Ed25519 delegation chain (scenario 13 proves a separate two-signature o1js chain); rotating the libp2p Peer ID itself (scenario 10 is one presented subject link). Tracker: `docs/STATUS.md`.
 
 ---
 
@@ -181,8 +181,8 @@ Shared/distributed root-of-trust (scenario 07 is verifier-local only); stake wit
 |-----------|--------|
 | Protocol spec (draft) | ✅ Living doc |
 | Core `TrustManager` + GossipSub revoke | ✅ In repo |
-| Unit tests | ✅ Capability, delegation, Peer ID keys, revocation log, issuance limit, issuance work, root allowlist, transitive issuance, chain disclosure, subject rotation, capability score, redacted chain, o1js hidden chain, revocation mesh split, loopback partition, public-address guard, revocation drop (52 tests) |
-| Experiments + JSON metrics | ✅ Local 01–15 and 17, plus one public-path delay, in canonical JSON; Docker still 01–05 |
+| Unit tests | ✅ Capability, delegation, Peer ID keys, revocation log, issuance limit, issuance work, root allowlist, transitive issuance, chain disclosure, subject rotation, capability score, redacted chain, o1js hidden chain, revocation mesh split, loopback partition, public-address guard, revocation drop, issuance work cost (54 tests) |
+| Experiments + JSON metrics | ✅ Local 01–15, 17, and 18, plus one public-path delay, in canonical JSON; Docker still 01–05 |
 | Docker distributed mesh + runner | ✅ `docker compose up` runs the suite end to end |
 | Paper | ✍️ Draft — §6 reports measured results from the committed run files |
 
@@ -195,7 +195,7 @@ Requires Node.js 22 or newer (libp2p dependencies use `Promise.withResolvers`).
 ```bash
 npm install
 npm run verify              # tests + one local run; see docs/REPRODUCTION.md
-npm run experiment          # local in-process 01–15 and 17; results/experiment-run-<timestamp>.json
+npm run experiment          # local in-process 01–15, 17, 18; results/experiment-run-<timestamp>.json
 npm run experiment:wan      # one public-path delay; needs AGENTRUST_WAN_DIAL
 npm run experiment:bench    # 5 local runs; results/bench-summary.json
 ```

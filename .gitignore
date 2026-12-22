@@ -11,3 +11,4 @@ packages/trust/.zk-cache/
 docs/STATUS.md
 docs/SCENARIO-06-DESIGN.md
 agentrust-issuer.pem
+.freepi/
