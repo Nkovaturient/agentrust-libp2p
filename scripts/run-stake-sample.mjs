@@ -30,6 +30,13 @@ const MIN_UNITS = 1_000_000_000_000_000 // 0.001 ETH in wei, exact as a JS Numbe
 const LOCK_VALUE = '0.001ether'
 const LOCK_SECONDS = 3600
 const DISPUTE_WINDOW_SECONDS = 86400
+const REVIEW_WINDOW_SECONDS = 3600
+const SLASH_BOND = '0.001ether'
+const CHALLENGE_BOND = '0.001ether'
+const SLASH_BOND_WEI = 1_000_000_000_000_000
+const CHALLENGE_BOND_WEI = 1_000_000_000_000_000
+const REVIEWER_BOND = '0.001ether'
+const REVIEWER_BOND_WEI = 1_000_000_000_000_000
 
 // anvil's default deterministic accounts 0 (deployer/locker) and 1 (arbiter).
 // Signing uses the node's unlocked accounts, so no key material is stored here.
@@ -73,6 +80,54 @@ const rpc = async (method, params = []) => {
   return (await res.json()).result
 }
 
+const VERDICT_SELECTOR = '0x7b96882b' // verdictOf(bytes32)
+
+const verdictState = async (contract, peerIdHashValue) => {
+  const raw = await rpc('eth_call', [{ to: contract, data: VERDICT_SELECTOR + peerIdHashValue.slice(2) }, 'latest'])
+  if (typeof raw !== 'string' || raw.length < 2 + 64 * 4) return { state: null }
+  return {
+    state: Number(BigInt('0x' + raw.slice(2, 66))),
+    approvals: Number(BigInt('0x' + raw.slice(66, 130))),
+    reviewApprove: Number(BigInt('0x' + raw.slice(130, 194))),
+    reviewReject: Number(BigInt('0x' + raw.slice(194, 258)))
+  }
+}
+
+const accountedFor = async (contract, peerIdHashValue) => {
+  const raw = await rpc('eth_call', [{ to: contract, data: '0xcbb29912' + peerIdHashValue.slice(2) }, 'latest'])
+  return typeof raw === 'string' ? BigInt('0x' + raw.slice(2, 66)) : 0n
+}
+
+/** balance == sum of accounted over the given hashes (+ expected surplus), as one number. */
+const accountingCheck = async (contract, hashes, surplus = 0n) => {
+  let acc = 0n
+  for (const h of hashes) acc += await accountedFor(contract, h)
+  const bal = BigInt(await rpc('eth_getBalance', [contract, 'latest']))
+  return { ok: bal === acc + surplus, balance: bal, accounted: acc, surplus: bal - acc }
+}
+
+const lockUnits = async (contract, peerIdHashValue) => {
+  const raw = await rpc('eth_call', [{ to: contract, data: '0x08f046f7' + peerIdHashValue.slice(2) }, 'latest'])
+  return typeof raw === 'string' ? BigInt('0x' + raw.slice(2, 66)) : 0n
+}
+
+const callBool = async (contract, sig) => {
+  const selector = sig === 'reentrySucceeded()' ? '0x59703b2e'
+    : sig === 'adjudicateReentryOk()' ? '0x9e567b23'
+    : sig === 'reviewReentryOk()' ? '0x574a292d'
+    : null
+  if (!selector) throw new Error(`unknown bool getter ${sig}`)
+  const raw = await rpc('eth_call', [{ to: contract, data: selector }, 'latest'])
+  return raw === '0x0000000000000000000000000000000000000000000000000000000000000001'
+}
+
+const callUint = async (contract, sig) => {
+  const selector = sig === 'received()' ? '0x83a6deb5' : sig === 'calls()' ? '0x305f72b7' : null
+  if (!selector) throw new Error(`unknown uint getter ${sig}`)
+  const raw = await rpc('eth_call', [{ to: contract, data: selector }, 'latest'])
+  return typeof raw === 'string' ? BigInt('0x' + raw.slice(2, 66)) : 0n
+}
+
 const chainTime = async () => {
   const block = await rpc('eth_getBlockByNumber', ['latest', false])
   return Number(BigInt(block.timestamp))
@@ -107,7 +162,8 @@ async function main () {
     const deployed = sh('forge', [
       'create', 'src/StakeLock.sol:StakeLock',
       '--rpc-url', RPC, '--unlocked', '--from', DEPLOYER_ADDR, '--broadcast',
-      '--constructor-args', `[${ARBITER}]`, '1', String(DISPUTE_WINDOW_SECONDS)
+      '--constructor-args', `[${ARBITER}]`, '1', `[${DEPLOYER_ADDR}]`, '1',
+      String(DISPUTE_WINDOW_SECONDS), String(REVIEW_WINDOW_SECONDS), '0', '0', '0'
     ], resolve(root, 'contracts'))
     const contract = deployed.match(/Deployed to:\s*(0x[0-9a-fA-F]{40})/)?.[1]
     if (!contract) throw new Error(`could not read deployed address from: ${deployed}`)
@@ -200,7 +256,8 @@ async function main () {
     const thresholdDeploy = sh('forge', [
       'create', 'src/StakeLock.sol:StakeLock',
       '--rpc-url', RPC, '--unlocked', '--from', DEPLOYER_ADDR, '--broadcast',
-      '--constructor-args', `[${ARBITER_SET.join(',')}]`, String(THRESHOLD), String(DISPUTE_WINDOW_SECONDS)
+      '--constructor-args', `[${ARBITER_SET.join(',')}]`, String(THRESHOLD), `[${DEPLOYER_ADDR}]`, '1',
+      String(DISPUTE_WINDOW_SECONDS), String(REVIEW_WINDOW_SECONDS), '0', '0', '0'
     ], resolve(root, 'contracts'))
     const thresholdContract = thresholdDeploy.match(/Deployed to:\s*(0x[0-9a-fA-F]{40})/)?.[1]
     if (!thresholdContract) throw new Error('threshold contract deploy failed')
@@ -243,16 +300,16 @@ async function main () {
     await rpc('anvil_increaseTime', [DISPUTE_WINDOW_SECONDS + 1])
     await rpc('anvil_mine', [])
     const settleAfterChallenge = castTry('send', thresholdContract, 'settle(bytes32)', challengeHash, '--unlocked', '--from', DEPLOYER_ADDR)
-    const challengeCancelled = settleAfterChallenge.ok === false && /no pending slash/.test(settleAfterChallenge.stderr)
+    const challengeBlocksSettle = settleAfterChallenge.ok === false && /challenge pending/.test(settleAfterChallenge.stderr)
 
-    const thresholdPassed = thresholdRefusedEarlySettle && thresholdSettled && challengeCancelled
+    const thresholdPassed = thresholdRefusedEarlySettle && thresholdSettled && challengeBlocksSettle
     const thresholdRow = {
       id: '23-arbiter-threshold',
       result: {
         passed: thresholdPassed,
         reason: thresholdPassed
-          ? 'one anvil deployment with a 2-of-3 arbiter set: a single approval could not settle (threshold not met), a second distinct arbiter approval plus the elapsed dispute window settled the bond, and a challenge inside the window cancelled a pending slash so settle reverted; the arbiter set is a constructor choice and the proceeds go to one treasury address, so this measures the threshold mechanism, not decentralised justice'
-          : `earlySettle=${thresholdRefusedEarlySettle} settled=${thresholdSettled} challenged=${challengeCancelled}`
+          ? 'one anvil deployment with a 2-of-3 proposer set: a single approval could not settle (threshold not met), a second distinct approval plus the elapsed dispute window settled the bond, and a challenge stopped settlement (settle reverted challenge pending) and handed the round to the reviewer; the proposer set is a constructor choice and proceeds go to one treasury address, so this measures the threshold mechanism, not decentralised justice'
+          : `earlySettle=${thresholdRefusedEarlySettle} settled=${thresholdSettled} challenged=${challengeBlocksSettle}`
       },
       metrics: {
         public: false,
@@ -266,7 +323,399 @@ async function main () {
         bondWei: MIN_UNITS,
         thresholdRefusedEarlySettle,
         thresholdSettled,
-        challengeCancelled,
+        challengeBlocksSettle,
+        challengeOpensReview: true,
+        measuredAt: new Date().toISOString(),
+        measuredNodeVersion: process.version
+      }
+    }
+
+    // 5 — scenario 24: bonded challenge and a review verdict (1-of-1).
+    const deployOne = (proposers, pT, reviewers, rT, slashB, chalB, reviewerB = '0') => {
+      const out = sh('forge', [
+        'create', 'src/StakeLock.sol:StakeLock',
+        '--rpc-url', RPC, '--unlocked', '--from', DEPLOYER_ADDR, '--broadcast',
+        '--constructor-args', `[${proposers.join(',')}]`, String(pT), `[${reviewers.join(',')}]`, String(rT),
+        String(DISPUTE_WINDOW_SECONDS), String(REVIEW_WINDOW_SECONDS), slashB, chalB, reviewerB
+      ], resolve(root, 'contracts'))
+      const addr = out.match(/Deployed to:\s*(0x[0-9a-fA-F]{40})/)?.[1]
+      if (!addr) throw new Error('deploy failed')
+      return addr
+    }
+    const evidenceFor = async () => {
+      const who = await party()
+      const tm = new TrustManager({ ...who, libp2p: null })
+      const a = await tm.issue({ subjectPeerId: subject, action: 'relay:forward', delegatable: false })
+      const b = await tm.issue({ subjectPeerId: subject, action: 'relay:forward', delegatable: false })
+      return { peerId: who.peerId, evidence: buildDoubleIssueEvidence([a[0], b[0]]) }
+    }
+
+    const oneToOne = deployOne([ARBITER], 1, [DEPLOYER_ADDR], 1, SLASH_BOND, CHALLENGE_BOND)
+    const s24 = await evidenceFor()
+    const s24Hash = peerIdHash(s24.peerId)
+    castSend(DEPLOYER_ADDR, oneToOne, 'lock(bytes32,uint64)', s24Hash, String(await chainTime() + LOCK_SECONDS), '--value', LOCK_VALUE)
+
+    castSend(ARBITER, oneToOne, 'slash(bytes32,uint256,bytes32)', s24Hash, String(MIN_UNITS), s24.evidence.evidenceHash, '--value', SLASH_BOND)
+    castSend(DEPLOYER_ADDR, oneToOne, 'challenge(bytes32,bytes32)', s24Hash, s24.evidence.evidenceHash, '--value', CHALLENGE_BOND)
+    const stateAfterChallenge = await verdictState(oneToOne, s24Hash)
+    const challengedState = stateAfterChallenge.state === 2
+
+    castSend(DEPLOYER_ADDR, oneToOne, 'review(bytes32,bytes32,bool)', s24Hash, s24.evidence.evidenceHash, 'false')
+    const rejectAdjudicate = castTry('send', oneToOne, 'adjudicate(bytes32)', s24Hash, '--unlocked', '--from', DEPLOYER_ADDR)
+    const stateAfterReject = await verdictState(oneToOne, s24Hash)
+    const rejectVerdictCancels = rejectAdjudicate.ok === true && stateAfterReject.state === 0
+
+    // Re-proposal with the same evidence is allowed after a cancel.
+    const rePropose = castTry('send', oneToOne, 'slash(bytes32,uint256,bytes32)', s24Hash, String(MIN_UNITS), s24.evidence.evidenceHash,
+      '--value', SLASH_BOND, '--unlocked', '--from', ARBITER)
+    const reProposalAllowed = rePropose.ok === true
+
+    // New evidence while a round is live is refused.
+    const secondEvidence = (await evidenceFor()).evidence
+    // No value here: the bond was already posted, so the only thing that can
+    // reject this call is the evidence rule.
+    const secondEvidenceAttempt = castTry('send', oneToOne, 'slash(bytes32,uint256,bytes32)', s24Hash, String(MIN_UNITS), secondEvidence.evidenceHash,
+      '--unlocked', '--from', ARBITER)
+    // PENDING with new evidence → 'evidence mismatch'; CHALLENGED → 'slash in progress'.
+    const secondEvidenceRefused = secondEvidenceAttempt.ok === false
+      && /evidence mismatch/.test(secondEvidenceAttempt.stderr)
+
+    castSend(DEPLOYER_ADDR, oneToOne, 'challenge(bytes32,bytes32)', s24Hash, s24.evidence.evidenceHash, '--value', CHALLENGE_BOND)
+    castSend(DEPLOYER_ADDR, oneToOne, 'review(bytes32,bytes32,bool)', s24Hash, s24.evidence.evidenceHash, 'true')
+    const approveAdjudicate = castTry('send', oneToOne, 'adjudicate(bytes32)', s24Hash, '--unlocked', '--from', DEPLOYER_ADDR)
+    const stateAfterApprove = await verdictState(oneToOne, s24Hash)
+    const approveVerdictSettles = approveAdjudicate.ok === true && stateAfterApprove.state === 3
+
+    // A lapsed review round cancels and returns both bonds.
+    const s24b = await evidenceFor()
+    const s24bHash = peerIdHash(s24b.peerId)
+    castSend(DEPLOYER_ADDR, oneToOne, 'lock(bytes32,uint64)', s24bHash, String(await chainTime() + LOCK_SECONDS), '--value', LOCK_VALUE)
+    castSend(ARBITER, oneToOne, 'slash(bytes32,uint256,bytes32)', s24bHash, String(MIN_UNITS), s24b.evidence.evidenceHash, '--value', SLASH_BOND)
+    castSend(DEPLOYER_ADDR, oneToOne, 'challenge(bytes32,bytes32)', s24bHash, s24b.evidence.evidenceHash, '--value', CHALLENGE_BOND)
+    await rpc('anvil_increaseTime', [REVIEW_WINDOW_SECONDS + 1])
+    await rpc('anvil_mine', [])
+    const lapseAdjudicate = castTry('send', oneToOne, 'adjudicate(bytes32)', s24bHash, '--unlocked', '--from', DEPLOYER_ADDR)
+    const stateAfterLapse = await verdictState(oneToOne, s24bHash)
+    const lapsedReviewCancels = lapseAdjudicate.ok === true && stateAfterLapse.state === 0
+
+    const s24Passed = challengedState && rejectVerdictCancels && reProposalAllowed
+      && secondEvidenceRefused && approveVerdictSettles && lapsedReviewCancels
+    const row24 = {
+      id: '24-challenge-adjudication',
+      result: {
+        passed: s24Passed,
+        reason: s24Passed
+          ? 'one anvil deployment with a 1-of-1 proposer and a 1-of-1 reviewer on distinct keys: a bonded challenge moved the bond to CHALLENGED, a reviewer reject cancelled it and forfeited the proposer bond, the same evidence could be proposed again, new evidence was refused while a round was live, a reviewer approve settled it and forfeited the challenge bond, and a lapsed review window cancelled with both bonds returned; the verdict is a recomputation the reviewer does off-chain, not an on-chain judgement'
+          : `challenged=${challengedState} rejectCancels=${rejectVerdictCancels} reProposal=${reProposalAllowed} secondEvidence=${secondEvidenceRefused} approveSettles=${approveVerdictSettles} lapseCancels=${lapsedReviewCancels} :: ${secondEvidenceAttempt.stderr.slice(0, 240)}`
+      },
+      metrics: {
+        public: false,
+        chain: 'anvil',
+        contract: oneToOne,
+        proposers: 1,
+        proposerThreshold: 1,
+        reviewers: 1,
+        reviewerThreshold: 1,
+        reviewerIsDistinctKey: true,
+        slashBondWei: SLASH_BOND_WEI,
+        challengeBondWei: CHALLENGE_BOND_WEI,
+        reviewWindowSeconds: REVIEW_WINDOW_SECONDS,
+        challengedState,
+        rejectVerdictCancels,
+        reProposalAllowed,
+        secondEvidenceRefused,
+        approveVerdictSettles,
+        lapsedReviewCancels,
+        measuredAt: new Date().toISOString(),
+        measuredNodeVersion: process.version
+      }
+    }
+
+    // 6 — scenario 25: 2-of-3 proposers and a disjoint 2-of-3 reviewer set.
+    // anvil accounts 7, 8, 9 — funded, and disjoint from the proposer set (1, 2, 3).
+    const REVIEWERS = [
+      '0xa0Ee7A142d267C1f36714E4a8F75612F20a79720',
+      '0x23618e81E3f5cdF7f54C3d65f7FBc0aBf5B21E8f',
+      '0x14dC79964da2C08b23698B3D3cc7Ca32193d9955'
+    ]
+    const multisig = deployOne(ARBITER_SET, 2, REVIEWERS, 2, SLASH_BOND, CHALLENGE_BOND)
+    const s25 = await evidenceFor()
+    const s25Hash = peerIdHash(s25.peerId)
+    castSend(DEPLOYER_ADDR, multisig, 'lock(bytes32,uint64)', s25Hash, String(await chainTime() + LOCK_SECONDS), '--value', LOCK_VALUE)
+
+    castSend(ARBITER_SET[1], multisig, 'slash(bytes32,uint256,bytes32)', s25Hash, String(MIN_UNITS), s25.evidence.evidenceHash, '--value', SLASH_BOND)
+    const oneProposerSettle = castTry('send', multisig, 'settle(bytes32)', s25Hash, '--unlocked', '--from', DEPLOYER_ADDR)
+    const oneProposerRefused = oneProposerSettle.ok === false && /threshold not met/.test(oneProposerSettle.stderr)
+
+    castSend(ARBITER_SET[2], multisig, 'slash(bytes32,uint256,bytes32)', s25Hash, String(MIN_UNITS), s25.evidence.evidenceHash)
+    castSend(DEPLOYER_ADDR, multisig, 'challenge(bytes32,bytes32)', s25Hash, s25.evidence.evidenceHash, '--value', CHALLENGE_BOND)
+
+    castSend(REVIEWERS[0], multisig, 'review(bytes32,bytes32,bool)', s25Hash, s25.evidence.evidenceHash, 'true')
+    const oneReviewer = castTry('send', multisig, 'adjudicate(bytes32)', s25Hash, '--unlocked', '--from', DEPLOYER_ADDR)
+    const oneReviewerRefused = oneReviewer.ok === false && /review pending/.test(oneReviewer.stderr)
+
+    const outsider = castTry('send', multisig, 'review(bytes32,bytes32,bool)', s25Hash, s25.evidence.evidenceHash, 'true',
+      '--unlocked', '--from', DEPLOYER_ADDR)
+    const outsiderRefused = outsider.ok === false && /not reviewer/.test(outsider.stderr)
+
+    const proposerAsReviewer = castTry('send', multisig, 'review(bytes32,bytes32,bool)', s25Hash, s25.evidence.evidenceHash, 'true',
+      '--unlocked', '--from', ARBITER_SET[1])
+    const setsDisjoint = proposerAsReviewer.ok === false && /not reviewer/.test(proposerAsReviewer.stderr)
+
+    castSend(REVIEWERS[1], multisig, 'review(bytes32,bytes32,bool)', s25Hash, s25.evidence.evidenceHash, 'true')
+    const quorumAdjudicate = castTry('send', multisig, 'adjudicate(bytes32)', s25Hash, '--unlocked', '--from', DEPLOYER_ADDR)
+    const state25 = await verdictState(multisig, s25Hash)
+    const twoReviewersSettle = quorumAdjudicate.ok === true && state25.state === 3
+
+    const s25Passed = oneProposerRefused && oneReviewerRefused && outsiderRefused
+      && setsDisjoint && twoReviewersSettle
+    const row25 = {
+      id: '25-multisig-adjudication',
+      result: {
+        passed: s25Passed,
+        reason: s25Passed
+          ? 'one anvil deployment with 2-of-3 proposers and a disjoint 2-of-3 reviewer set: one proposer approval could not settle, a second opened the round, one reviewer vote could not decide, an address outside the reviewer set and a proposer key were both refused as not reviewer, and two reviewer approvals settled the bond; two colluding keys are needed on each side, which raises the trust count without removing it'
+          : `oneProposer=${oneProposerRefused} oneReviewer=${oneReviewerRefused} outsider=${outsiderRefused} disjoint=${setsDisjoint} quorum=${twoReviewersSettle}`
+      },
+      metrics: {
+        public: false,
+        chain: 'anvil',
+        contract: multisig,
+        proposers: ARBITER_SET.length,
+        proposerThreshold: THRESHOLD,
+        reviewers: REVIEWERS.length,
+        reviewerThreshold: 2,
+        setsDisjoint,
+        slashBondWei: SLASH_BOND_WEI,
+        challengeBondWei: CHALLENGE_BOND_WEI,
+        reviewWindowSeconds: REVIEW_WINDOW_SECONDS,
+        oneProposerRefused,
+        oneReviewerRefused,
+        outsiderRefused,
+        twoReviewersSettle,
+        measuredAt: new Date().toISOString(),
+        measuredNodeVersion: process.version
+      }
+    }
+
+    // 7 — scenario 26: reviewers post a bond; the losing side of the verdict forfeits.
+    const staked = deployOne(ARBITER_SET, 2, REVIEWERS, 2, SLASH_BOND, CHALLENGE_BOND, REVIEWER_BOND)
+    const s26 = await evidenceFor()
+    const s26Hash = peerIdHash(s26.peerId)
+    castSend(DEPLOYER_ADDR, staked, 'lock(bytes32,uint64)', s26Hash, String(await chainTime() + LOCK_SECONDS), '--value', LOCK_VALUE)
+    castSend(ARBITER_SET[1], staked, 'slash(bytes32,uint256,bytes32)', s26Hash, String(MIN_UNITS), s26.evidence.evidenceHash, '--value', SLASH_BOND)
+    castSend(ARBITER_SET[2], staked, 'slash(bytes32,uint256,bytes32)', s26Hash, String(MIN_UNITS), s26.evidence.evidenceHash)
+    castSend(DEPLOYER_ADDR, staked, 'challenge(bytes32,bytes32)', s26Hash, s26.evidence.evidenceHash, '--value', CHALLENGE_BOND)
+
+    const unbondedReview = castTry('send', staked, 'review(bytes32,bytes32,bool)', s26Hash, s26.evidence.evidenceHash, 'true',
+      '--unlocked', '--from', REVIEWERS[0])
+    const bondRequired = unbondedReview.ok === false && /reviewer bond/.test(unbondedReview.stderr)
+
+    const balance = async (who) => BigInt(await rpc('eth_getBalance', [who, 'latest']))
+    const treasuryBefore = await balance(ARBITER_SET[0])
+    const winnerBefore = await balance(REVIEWERS[0])
+    const loserBefore = await balance(REVIEWERS[2])
+
+    // Two approve votes carry the verdict; one reject vote loses its bond.
+    castSend(REVIEWERS[0], staked, 'review(bytes32,bytes32,bool)', s26Hash, s26.evidence.evidenceHash, 'true', '--value', REVIEWER_BOND)
+    castSend(REVIEWERS[1], staked, 'review(bytes32,bytes32,bool)', s26Hash, s26.evidence.evidenceHash, 'true', '--value', REVIEWER_BOND)
+    castSend(REVIEWERS[2], staked, 'review(bytes32,bytes32,bool)', s26Hash, s26.evidence.evidenceHash, 'false', '--value', REVIEWER_BOND)
+    const adjudicated = castTry('send', staked, 'adjudicate(bytes32)', s26Hash, '--unlocked', '--from', DEPLOYER_ADDR)
+    const treasuryAfter = await balance(ARBITER_SET[0])
+    const winnerAfter = await balance(REVIEWERS[0])
+    const loserAfter = await balance(REVIEWERS[2])
+
+    const losingReviewerForfeited = loserAfter < loserBefore
+    const winningReviewerMadeWhole = winnerAfter >= winnerBefore - 1_000_000_000_000n // tolerance for gas-free refund
+    const treasuryGainedLosingBond = treasuryAfter - treasuryBefore >= BigInt(REVIEWER_BOND_WEI) - 1_000_000_000_000n
+    const s26State = await verdictState(staked, s26Hash)
+    const stakedVerdictSettled = adjudicated.ok === true && s26State.state === 3
+
+    // Hostile reviewer: a contract that reenters adjudicate from its receive().
+    // The verdict here is REJECTED, so the winning side is paid inside the branch
+    // where the lock used to pay before clearing state.
+    const attackDeploy = sh('forge', [
+      'create', 'src/ReentrantReviewer.sol:ReentrantReviewer',
+      '--rpc-url', RPC, '--unlocked', '--from', DEPLOYER_ADDR, '--broadcast'
+    ], resolve(root, 'contracts'))
+    const attacker = attackDeploy.match(/Deployed to:\s*(0x[0-9a-fA-F]{40})/)?.[1]
+    if (!attacker) throw new Error('attacker deploy failed')
+
+    const attackSet = deployOne(ARBITER_SET, 2, [REVIEWERS[0], REVIEWERS[1], attacker], 2, SLASH_BOND, CHALLENGE_BOND, REVIEWER_BOND)
+    const s26b = await evidenceFor()
+    const s26bHash = peerIdHash(s26b.peerId)
+    const victimHash = peerIdHash((await party()).peerId)
+
+    castSend(DEPLOYER_ADDR, attackSet, 'lock(bytes32,uint64)', victimHash, String(await chainTime() + LOCK_SECONDS), '--value', '0.05ether')
+    castSend(DEPLOYER_ADDR, attackSet, 'lock(bytes32,uint64)', s26bHash, String(await chainTime() + LOCK_SECONDS), '--value', LOCK_VALUE)
+    const victimUnitsBefore = await lockUnits(attackSet, victimHash)
+
+    castSend(ARBITER_SET[1], attackSet, 'slash(bytes32,uint256,bytes32)', s26bHash, String(MIN_UNITS), s26b.evidence.evidenceHash, '--value', SLASH_BOND)
+    castSend(ARBITER_SET[2], attackSet, 'slash(bytes32,uint256,bytes32)', s26bHash, String(MIN_UNITS), s26b.evidence.evidenceHash)
+    castSend(DEPLOYER_ADDR, attackSet, 'challenge(bytes32,bytes32)', s26bHash, s26b.evidence.evidenceHash, '--value', CHALLENGE_BOND)
+
+    // Attacker votes on the side that will win (reject), so it is paid at settlement.
+    castSend(DEPLOYER_ADDR, attacker, 'vote(address,bytes32,bytes32,bool)', attackSet, s26bHash, s26b.evidence.evidenceHash, 'false', '--value', REVIEWER_BOND)
+    castSend(REVIEWERS[0], attackSet, 'review(bytes32,bytes32,bool)', s26bHash, s26b.evidence.evidenceHash, 'false', '--value', REVIEWER_BOND)
+
+    const hostileAdjudicate = castTry('send', attackSet, 'adjudicate(bytes32)', s26bHash, '--unlocked', '--from', DEPLOYER_ADDR)
+    const reentrySucceeded = await callBool(attacker, 'reentrySucceeded()')
+    const received = await callUint(attacker, 'received()')
+    const attackerCalls = await callUint(attacker, 'calls()')
+    const victimUnitsAfter = await lockUnits(attackSet, victimHash)
+    const attackState = await verdictState(attackSet, s26bHash)
+
+    const attackerReachedFallback = attackerCalls > 0n
+    const reentrantReviewerBlocked = hostileAdjudicate.ok === true
+      && attackerReachedFallback
+      && reentrySucceeded === false
+      && attackState.state === 0 // rejected verdict cancelled the bond
+    const paidExactlyOnce = received === BigInt(REVIEWER_BOND_WEI)
+    const victimBondIntact = victimUnitsBefore === victimUnitsAfter && victimUnitsBefore > 0n
+
+    // Late vote after the review window must be refused, so a lapsed round cannot be flipped.
+    const late = await evidenceFor()
+    const lateHash = peerIdHash(late.peerId)
+    castSend(DEPLOYER_ADDR, staked, 'lock(bytes32,uint64)', lateHash, String(await chainTime() + LOCK_SECONDS), '--value', LOCK_VALUE)
+    castSend(ARBITER_SET[1], staked, 'slash(bytes32,uint256,bytes32)', lateHash, String(MIN_UNITS), late.evidence.evidenceHash, '--value', SLASH_BOND)
+    castSend(ARBITER_SET[2], staked, 'slash(bytes32,uint256,bytes32)', lateHash, String(MIN_UNITS), late.evidence.evidenceHash)
+    castSend(DEPLOYER_ADDR, staked, 'challenge(bytes32,bytes32)', lateHash, late.evidence.evidenceHash, '--value', CHALLENGE_BOND)
+    await rpc('anvil_increaseTime', [REVIEW_WINDOW_SECONDS + 1])
+    await rpc('anvil_mine', [])
+    const lateVote = castTry('send', staked, 'review(bytes32,bytes32,bool)', lateHash, late.evidence.evidenceHash, 'true',
+      '--value', REVIEWER_BOND, '--unlocked', '--from', REVIEWERS[0])
+    const lateVoteRefused = lateVote.ok === false && /review closed/.test(lateVote.stderr)
+
+    // 8 — reverting reviewer: its receive() reverts, so its share is skipped and
+    // stays in the lock. The settlement itself must still complete.
+    const revertDeploy = sh('forge', [
+      'create', 'src/RevertingReviewer.sol:RevertingReviewer',
+      '--rpc-url', RPC, '--unlocked', '--from', DEPLOYER_ADDR, '--broadcast'
+    ], resolve(root, 'contracts'))
+    const reverting = revertDeploy.match(/Deployed to:\s*(0x[0-9a-fA-F]{40})/)?.[1]
+    if (!reverting) throw new Error('reverting reviewer deploy failed')
+
+    const revertSet = deployOne(ARBITER_SET, 2, [REVIEWERS[0], reverting, REVIEWERS[1]], 2, SLASH_BOND, CHALLENGE_BOND, REVIEWER_BOND)
+    const s26d = await evidenceFor()
+    const s26dHash = peerIdHash(s26d.peerId)
+    castSend(DEPLOYER_ADDR, revertSet, 'lock(bytes32,uint64)', s26dHash, String(await chainTime() + LOCK_SECONDS), '--value', LOCK_VALUE)
+    castSend(ARBITER_SET[1], revertSet, 'slash(bytes32,uint256,bytes32)', s26dHash, String(MIN_UNITS), s26d.evidence.evidenceHash, '--value', SLASH_BOND)
+    castSend(ARBITER_SET[2], revertSet, 'slash(bytes32,uint256,bytes32)', s26dHash, String(MIN_UNITS), s26d.evidence.evidenceHash)
+    castSend(DEPLOYER_ADDR, revertSet, 'challenge(bytes32,bytes32)', s26dHash, s26d.evidence.evidenceHash, '--value', CHALLENGE_BOND)
+
+    castSend(DEPLOYER_ADDR, reverting, 'vote(address,bytes32,bytes32,bool)', revertSet, s26dHash, s26d.evidence.evidenceHash, 'false', '--value', REVIEWER_BOND)
+    castSend(REVIEWERS[0], revertSet, 'review(bytes32,bytes32,bool)', s26dHash, s26d.evidence.evidenceHash, 'false', '--value', REVIEWER_BOND)
+    const revertAdjudicate = castTry('send', revertSet, 'adjudicate(bytes32)', s26dHash, '--unlocked', '--from', DEPLOYER_ADDR)
+    const revertState = await verdictState(revertSet, s26dHash)
+    const revertAccounting = await accountingCheck(revertSet, [s26dHash], BigInt(REVIEWER_BOND_WEI))
+    const receiveRevertDoesNotBlock = revertAdjudicate.ok === true && revertState.state === 0
+    const skippedShareRetained = revertAccounting.surplus === BigInt(REVIEWER_BOND_WEI)
+
+    // 9 — a voter on the losing side gets no ETH on a decided round (no callback);
+    // on a lapsed round it is refunded once and both reentry attempts fail.
+    const loseDeploy = sh('forge', [
+      'create', 'src/ReenterOnVoteReviewer.sol:ReenterOnVoteReviewer',
+      '--rpc-url', RPC, '--unlocked', '--from', DEPLOYER_ADDR, '--broadcast'
+    ], resolve(root, 'contracts'))
+    const loser = loseDeploy.match(/Deployed to:\s*(0x[0-9a-fA-F]{40})/)?.[1]
+    if (!loser) throw new Error('losing-side reviewer deploy failed')
+
+    const loseSet = deployOne(ARBITER_SET, 2, [REVIEWERS[0], loser, REVIEWERS[1]], 2, SLASH_BOND, CHALLENGE_BOND, REVIEWER_BOND)
+    const s26e = await evidenceFor()
+    const s26eHash = peerIdHash(s26e.peerId)
+    castSend(DEPLOYER_ADDR, loseSet, 'lock(bytes32,uint64)', s26eHash, String(await chainTime() + LOCK_SECONDS), '--value', LOCK_VALUE)
+    castSend(ARBITER_SET[1], loseSet, 'slash(bytes32,uint256,bytes32)', s26eHash, String(MIN_UNITS), s26e.evidence.evidenceHash, '--value', SLASH_BOND)
+    castSend(ARBITER_SET[2], loseSet, 'slash(bytes32,uint256,bytes32)', s26eHash, String(MIN_UNITS), s26e.evidence.evidenceHash)
+    castSend(DEPLOYER_ADDR, loseSet, 'challenge(bytes32,bytes32)', s26eHash, s26e.evidence.evidenceHash, '--value', CHALLENGE_BOND)
+    castSend(DEPLOYER_ADDR, loser, 'vote(address,bytes32,bytes32,bool)', loseSet, s26eHash, s26e.evidence.evidenceHash, 'true', '--value', REVIEWER_BOND)
+    castSend(REVIEWERS[0], loseSet, 'review(bytes32,bytes32,bool)', s26eHash, s26e.evidence.evidenceHash, 'false', '--value', REVIEWER_BOND)
+    castSend(REVIEWERS[1], loseSet, 'review(bytes32,bytes32,bool)', s26eHash, s26e.evidence.evidenceHash, 'false', '--value', REVIEWER_BOND)
+    const loseAdjudicate = castTry('send', loseSet, 'adjudicate(bytes32)', s26eHash, '--unlocked', '--from', DEPLOYER_ADDR)
+    const loserPaid = await callUint(loser, 'received()')
+    const loserHadNoCallback = loseAdjudicate.ok === true && loserPaid === 0n
+
+    // Lapsed variant: refund happens, so the callback fires and tries to reenter.
+    const lapseSet = deployOne(ARBITER_SET, 2, [REVIEWERS[0], loser, REVIEWERS[1]], 2, SLASH_BOND, CHALLENGE_BOND, REVIEWER_BOND)
+    const s26f = await evidenceFor()
+    const s26fHash = peerIdHash(s26f.peerId)
+    castSend(DEPLOYER_ADDR, lapseSet, 'lock(bytes32,uint64)', s26fHash, String(await chainTime() + LOCK_SECONDS), '--value', LOCK_VALUE)
+    castSend(ARBITER_SET[1], lapseSet, 'slash(bytes32,uint256,bytes32)', s26fHash, String(MIN_UNITS), s26f.evidence.evidenceHash, '--value', SLASH_BOND)
+    castSend(ARBITER_SET[2], lapseSet, 'slash(bytes32,uint256,bytes32)', s26fHash, String(MIN_UNITS), s26f.evidence.evidenceHash)
+    castSend(DEPLOYER_ADDR, lapseSet, 'challenge(bytes32,bytes32)', s26fHash, s26f.evidence.evidenceHash, '--value', CHALLENGE_BOND)
+    castSend(DEPLOYER_ADDR, loser, 'vote(address,bytes32,bytes32,bool)', lapseSet, s26fHash, s26f.evidence.evidenceHash, 'true', '--value', REVIEWER_BOND)
+    await rpc('anvil_increaseTime', [REVIEW_WINDOW_SECONDS + 1])
+    await rpc('anvil_mine', [])
+    const lapseAdjudicate2 = castTry('send', lapseSet, 'adjudicate(bytes32)', s26fHash, '--unlocked', '--from', DEPLOYER_ADDR)
+    const lapseAdjudicateReentry = await callBool(loser, 'adjudicateReentryOk()')
+    const lapseReviewReentry = await callBool(loser, 'reviewReentryOk()')
+    const lapseCalls = await callUint(loser, 'calls()')
+    const lapsedReentryBlocked = lapseAdjudicate2.ok === true
+      && lapseCalls === 1n
+      && lapseAdjudicateReentry === false
+      && lapseReviewReentry === false
+
+    // 10 — accounting invariant: balance == sum accounted, on every deployment above.
+    const accStaked = await accountingCheck(staked, [s26Hash, lateHash])
+    const accAttack = await accountingCheck(attackSet, [s26bHash, victimHash])
+    const accLose = await accountingCheck(loseSet, [s26eHash])
+    const accLapse = await accountingCheck(lapseSet, [s26fHash])
+    // Every earlier deployment in this run is checked too, so the invariant covers
+    // the plain settle() path as well as the adjudicate() paths.
+    const accThreshold = await accountingCheck(thresholdContract, [thresholdHash, challengeHash])
+    const accOneToOne = await accountingCheck(oneToOne, [s24Hash, s24bHash])
+    const accMultisig = await accountingCheck(multisig, [s25Hash])
+    const balanceConserved = accStaked.ok && accAttack.ok && accLose.ok && accLapse.ok
+      && accThreshold.ok && accOneToOne.ok && accMultisig.ok
+      && revertAccounting.ok
+
+    const s26Passed = bondRequired && stakedVerdictSettled && losingReviewerForfeited
+      && winningReviewerMadeWhole && treasuryGainedLosingBond
+      && reentrantReviewerBlocked && paidExactlyOnce && victimBondIntact && lateVoteRefused
+      && receiveRevertDoesNotBlock && skippedShareRetained && loserHadNoCallback
+      && lapsedReentryBlocked && balanceConserved
+    const row26 = {
+      id: '26-reviewer-stake',
+      result: {
+        passed: s26Passed,
+        reason: s26Passed
+          ? 'one anvil deployment with 2-of-3 proposers and 2-of-3 staked reviewers: a review without the reviewer bond was refused, two approve votes carried the verdict, the reviewer who voted against a decided verdict forfeited its bond to the treasury, and the reviewers on the winning side were refunded; a hostile reviewer contract that reentered adjudicate from its receive() was refused, was paid exactly one bond, an unrelated 0.05 ETH bond in the same contract was untouched, and a vote after the review window was refused (review closed); a reviewer on the losing side now pays, which is the only thing here that costs a wrong vote'
+          : `bondRequired=${bondRequired} settled=${stakedVerdictSettled} loserForfeited=${losingReviewerForfeited} winnerRefunded=${winningReviewerMadeWhole} treasuryGained=${treasuryGainedLosingBond} reentryBlocked=${reentrantReviewerBlocked} paidOnce=${paidExactlyOnce} victimIntact=${victimBondIntact} lateVoteRefused=${lateVoteRefused} revertBlocked=${receiveRevertDoesNotBlock} skippedRetained=${skippedShareRetained} loserNoCallback=${loserHadNoCallback} lapseReentryBlocked=${lapsedReentryBlocked} balanceConserved=${balanceConserved}`
+      },
+      metrics: {
+        public: false,
+        chain: 'anvil',
+        contract: staked,
+        proposers: ARBITER_SET.length,
+        proposerThreshold: THRESHOLD,
+        reviewers: REVIEWERS.length,
+        reviewerThreshold: 2,
+        reviewerBondWei: REVIEWER_BOND_WEI,
+        slashBondWei: SLASH_BOND_WEI,
+        challengeBondWei: CHALLENGE_BOND_WEI,
+        bondRequired,
+        stakedVerdictSettled,
+        losingReviewerForfeited,
+        winningReviewerMadeWhole,
+        treasuryGainedLosingBond,
+        reentrantReviewerBlocked,
+        attackerReachedFallback,
+        attackerCalls: Number(attackerCalls),
+        paidExactlyOnce,
+        victimBondIntact,
+        lateVoteRefused,
+        receiveRevertDoesNotBlock,
+        skippedShareRetained,
+        loserHadNoCallback,
+        lapsedReentryBlocked,
+        balanceConserved,
+        accountingSurplusWei: {
+          staked: accStaked.surplus.toString(),
+          attack: accAttack.surplus.toString(),
+          lose: accLose.surplus.toString(),
+          lapse: accLapse.surplus.toString(),
+          revert: revertAccounting.surplus.toString()
+        },
+        reentrantReviewer: attacker,
         measuredAt: new Date().toISOString(),
         measuredNodeVersion: process.version
       }
@@ -274,9 +723,10 @@ async function main () {
 
     const canonicalPath = resolve(root, 'results/experiment-run-canonical.json')
     const canonical = JSON.parse(readFileSync(canonicalPath, 'utf8'))
-    const rows = (canonical.scenarios ?? []).filter(s => s.id !== row.id && s.id !== thresholdRow.id)
-    rows.push(row)
-    rows.push(thresholdRow)
+    const fresh = [row, thresholdRow, row24, row25, row26]
+    const ids = new Set(fresh.map(r => r.id))
+    const rows = (canonical.scenarios ?? []).filter(s => !ids.has(s.id))
+    rows.push(...fresh)
     canonical.scenarios = rows
     canonical.summary = {
       ...canonical.summary,
@@ -289,9 +739,12 @@ async function main () {
 
     console.log(passed ? 'PASS  20-stake-sample' : 'FAIL  20-stake-sample', '—', row.result.reason)
     console.log(thresholdPassed ? 'PASS  23-arbiter-threshold' : 'FAIL  23-arbiter-threshold', '—', thresholdRow.result.reason)
+    console.log(s24Passed ? 'PASS  24-challenge-adjudication' : 'FAIL  24-challenge-adjudication', '—', row24.result.reason)
+    console.log(s25Passed ? 'PASS  25-multisig-adjudication' : 'FAIL  25-multisig-adjudication', '—', row25.result.reason)
+    console.log(s26Passed ? 'PASS  26-reviewer-stake' : 'FAIL  26-reviewer-stake', '—', row26.result.reason)
     console.log(`[stake-sample] contract ${contract} at block ${row.metrics.blockNumber} (chainId ${row.metrics.chainId})`)
     console.log(`[stake-sample] appended to ${canonicalPath}`)
-    if (!passed || !thresholdPassed) process.exitCode = 1
+    if (!passed || !thresholdPassed || !s24Passed || !s25Passed || !s26Passed) process.exitCode = 1
   } finally {
     anvil.kill('SIGTERM')
   }

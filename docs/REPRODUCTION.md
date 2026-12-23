@@ -21,7 +21,7 @@ npm install
 npm run verify
 ```
 
-`npm run verify` runs the unit tests, then one local experiment (`npm test` and `node packages/experiments/runner.js`). Expect 62 tests and local `PASS` lines `01` through `15`, and `17`, `18`, `19`, `21`. It checks that the canonical file has at least 22 scenarios, including `16-wan-revocation-delay`, `17-revocation-drop`, `18-issuance-cost`, `19-stake-gate`, `20-stake-sample`, `21-slash-evidence`, and `23-arbiter-threshold`. It does not dial the public host again. The committed canonical file records scenarios 01–21 and 23 (01–05 from the original spine run; 06–19 and 21 appended; 20 and 23 anvil samples). Scenario 22 is appended only by the public run.
+`npm run verify` runs the unit tests, then one local experiment (`npm test` and `node packages/experiments/runner.js`). Expect 62 tests and local `PASS` lines `01` through `15`, and `17`, `18`, `19`, `21`. It checks that the canonical file has at least 25 scenarios (the current file has 26), including `16-wan-revocation-delay`, `17-revocation-drop`, `18-issuance-cost`, `19-stake-gate`, `20-stake-sample`, `21-slash-evidence`, `23-arbiter-threshold`, `24-challenge-adjudication`, `25-multisig-adjudication`, and `26-reviewer-stake`. It does not dial the public host again. The committed canonical file holds 26 rows: 01–21 and 23–26, plus scenario 22 from the public run (01–05 from the original spine run; 06–19 and 21 appended; 20 and 23–26 anvil samples). The gate requires at least 25 rows, so a checkout that never runs the public sample still passes.
 
 `npm run experiment:wan` is the public-path sample. It reads `AGENTRUST_WAN_DIAL` and refuses a loopback or private address. The issuer is `npm run experiment:wan-issuer` with `ANNOUNCE_ADDR` set to that same public `/ip4/.../tcp/<port>/ws` multiaddr. One passing run is scenario 16. It is not part of `npm run experiment`.
 
@@ -34,13 +34,16 @@ Open the committed evidence, not only the new timestamped file:
 - Scenario `19-stake-gate` — `metrics.unstakedRejected`, `metrics.expiredRejected`, `metrics.slashedExistingRejected`, `metrics.rejectReasons`
 - Scenario `20-stake-sample` — `metrics.chainId`, `metrics.contract`, `metrics.blockNumber`, `metrics.bondWei`, `metrics.evidenceHash`
 - Scenario `21-slash-evidence` — `metrics.evidenceHash`, `metrics.rejectReasons`, `metrics.disputeWindowExercised`
-- Scenario `23-arbiter-threshold` — `metrics.thresholdRefusedEarlySettle`, `metrics.thresholdSettled`, `metrics.challengeCancelled`
+- Scenario `23-arbiter-threshold` — `metrics.thresholdRefusedEarlySettle`, `metrics.thresholdSettled`, `metrics.challengeBlocksSettle`
+- Scenario `24-challenge-adjudication` — `metrics.rejectVerdictCancels`, `metrics.approveVerdictSettles`, `metrics.lapsedReviewCancels`, `metrics.slashBondWei`
+- Scenario `25-multisig-adjudication` — `metrics.oneProposerRefused`, `metrics.oneReviewerRefused`, `metrics.setsDisjoint`, `metrics.twoReviewersSettle`
+- Scenario `26-reviewer-stake` — `metrics.bondRequired`, `metrics.losingReviewerForfeited`, `metrics.winningReviewerMadeWhole`, `metrics.reentrantReviewerBlocked`, `metrics.receiveRevertDoesNotBlock`, `metrics.balanceConserved`
 - Scenario `22-stake-public-sample` — `metrics.chain`, `metrics.confirmations`, `metrics.gasUsed*`, `metrics.latencyMs`
 
 `npm run experiment:stake` re-writes only the `20-stake-sample` row:
 
 ```bash
-npm run experiment:stake      # anvil + forge + cast on PATH; appends 20-stake-sample and 23-arbiter-threshold
+npm run experiment:stake      # anvil + forge + cast on PATH; appends 20, 23, 24, 25, 26
 ```
 
 One Base Sepolia sample (scenario 22). Needs a funded testnet key; nothing is written to disk:

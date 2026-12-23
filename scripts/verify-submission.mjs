@@ -29,7 +29,7 @@ const canonical = JSON.parse(readFileSync(canonicalPath, 'utf8'))
 const ids = (canonical.scenarios ?? []).map(s => s.id)
 if (
   canonical.summary?.allPassed !== true
-  || canonical.scenarios?.length < 22
+  || canonical.scenarios?.length < 25
   || !ids.includes('06-issuance-flood')
   || !ids.includes('07-root-allowlist')
   || !ids.includes('08-transitive-issuance')
@@ -47,8 +47,11 @@ if (
   || !ids.includes('20-stake-sample')
   || !ids.includes('21-slash-evidence')
   || !ids.includes('23-arbiter-threshold')
+  || !ids.includes('24-challenge-adjudication')
+  || !ids.includes('25-multisig-adjudication')
+  || !ids.includes('26-reviewer-stake')
 ) {
-  console.error('[verify] results/experiment-run-canonical.json is missing the 22-row pass including 06 through 23 (scenario 22 is appended only by `npm run experiment:stake:public`)')
+  console.error('[verify] results/experiment-run-canonical.json is missing the 25-row pass including 06 through 26 (scenario 22 is appended only by `npm run experiment:stake:public`)')
   process.exit(1)
 }
 

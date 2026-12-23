@@ -40,6 +40,7 @@ const EXPECTED_CHAIN_ID = baseSepolia.id // 84532
 const BOND = parseEther('0.001')
 const LOCK_SECONDS = 3600
 const DISPUTE_WINDOW_SECONDS = 86400
+const REVIEW_WINDOW_SECONDS = 3600
 
 function env (name, fallback) {
   if (process.env[name] && process.env[name] !== '') return process.env[name]
@@ -122,7 +123,9 @@ async function main () {
   const deployHash = await walletClient.deployContract({
     abi,
     bytecode,
-    args: [[arbiter], 1n, BigInt(DISPUTE_WINDOW_SECONDS)]
+    // 1-of-1 proposer (the deployer by default), one reviewer, no bonds: the
+    // simplest deployment that still supports a challenge round.
+    args: [[arbiter], 1n, [arbiter], 1n, BigInt(DISPUTE_WINDOW_SECONDS), BigInt(REVIEW_WINDOW_SECONDS), 0n, 0n, 0n]
   })
   let deployLatencyMs = 0
   const deployReceipt = await waitForConfirmations(publicClient, deployHash, confirmations, ({ latencyMs }) => {
