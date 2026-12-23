@@ -684,9 +684,9 @@
         "public": false,
         "chain": "anvil",
         "chainId": 31337,
-        "contract": "0x5FbDB2315678afecb367f032d93F642f64180aa3",
+        "contract": "0x5fbdb2315678afecb367f032d93f642f64180aa3",
         "blockNumber": 3,
-        "blockHash": "0x13f157520d0cce1aa2af121adf3c847d2c2b5591f5dd52733c30b205d0b46879",
+        "blockHash": "0x77ba5ec3ad1472ee8d76ee741eccb2d756f23c74a97e10fcf6b821f52e50e088",
         "bondWei": 1000000000000000,
         "lockSeconds": 3600,
         "unstakedRejected": true,
@@ -694,14 +694,14 @@
         "slashedRejected": true,
         "slashedMintBlocked": true,
         "evidenceOnChain": true,
-        "evidenceHash": "0x1b0bc28fc2d898f2238c113ec0f6e29b8f9f78b239b3bc39219778a385e1a8da",
+        "evidenceHash": "0x5082e7fa76cc49c3e37a74add9f47a9e29503e498d944de0b6f048c856dfc25c",
         "evidenceKind": "double-issue",
         "disputeWindowSeconds": 86400,
         "rejectReasons": {
           "unstaked": "root stake missing",
           "slashed": "root stake slashed"
         },
-        "measuredAt": "2026-12-23T16:10:59.877Z",
+        "measuredAt": "2026-12-23T18:02:45.124Z",
         "measuredNodeVersion": "v24.10.0"
       }
     },
@@ -714,7 +714,7 @@
       "metrics": {
         "public": false,
         "chain": "anvil",
-        "contract": "0x9fE46736679d2D9a65F0992F2272dE9f3c7fa6e0",
+        "contract": "0x9fe46736679d2d9a65f0992f2272de9f3c7fa6e0",
         "arbiters": 3,
         "threshold": 2,
         "approvalsBeforeSettle": 2,
@@ -725,7 +725,7 @@
         "thresholdSettled": true,
         "challengeBlocksSettle": true,
         "challengeOpensReview": true,
-        "measuredAt": "2026-12-23T16:11:00.380Z",
+        "measuredAt": "2026-12-23T18:02:45.602Z",
         "measuredNodeVersion": "v24.10.0"
       }
     },
@@ -738,7 +738,7 @@
       "metrics": {
         "public": false,
         "chain": "anvil",
-        "contract": "0xa513E6E4b8f2a923D98304ec87F64353C4D5C853",
+        "contract": "0xa513e6e4b8f2a923d98304ec87f64353c4d5c853",
         "proposers": 1,
         "proposerThreshold": 1,
         "reviewers": 1,
@@ -753,7 +753,7 @@
         "secondEvidenceRefused": true,
         "approveVerdictSettles": true,
         "lapsedReviewCancels": true,
-        "measuredAt": "2026-12-23T16:11:00.930Z",
+        "measuredAt": "2026-12-23T18:02:46.139Z",
         "measuredNodeVersion": "v24.10.0"
       }
     },
@@ -766,7 +766,7 @@
       "metrics": {
         "public": false,
         "chain": "anvil",
-        "contract": "0x68B1D87F95878fE05B998F19b66F4baba5De1aed",
+        "contract": "0x68b1d87f95878fe05b998f19b66f4baba5de1aed",
         "proposers": 3,
         "proposerThreshold": 2,
         "reviewers": 3,
@@ -779,7 +779,7 @@
         "oneReviewerRefused": true,
         "outsiderRefused": true,
         "twoReviewersSettle": true,
-        "measuredAt": "2026-12-23T16:11:01.646Z",
+        "measuredAt": "2026-12-23T18:02:46.835Z",
         "measuredNodeVersion": "v24.10.0"
       }
     },
@@ -792,7 +792,7 @@
       "metrics": {
         "public": false,
         "chain": "anvil",
-        "contract": "0x4ed7c70F96B99c776995fB64377f0d4aB3B0e1C1",
+        "contract": "0x4ed7c70f96b99c776995fb64377f0d4ab3b0e1c1",
         "proposers": 3,
         "proposerThreshold": 2,
         "reviewers": 3,
@@ -824,14 +824,64 @@
           "revert": "1000000000000000"
         },
         "reentrantReviewer": "0x7a2088a1bFc9d81c55368AE168C2C02570cB814F",
-        "measuredAt": "2026-12-23T16:11:03.583Z",
+        "measuredAt": "2026-12-23T18:02:48.708Z",
+        "measuredNodeVersion": "v24.10.0"
+      }
+    },
+    {
+      "id": "27-escalated-review",
+      "result": {
+        "passed": true,
+        "reason": "one anvil deployment with a 2-of-3 first reviewer set and a disjoint 3-of-5 second set: a 2-of-3 verdict with one dissent escalated instead of settling, two of five in the second set could not decide (review pending), three of five settled it, and a unanimous first-level verdict settled without escalation; a captured 2-of-3 alone can no longer settle a contested slash, but the second set is still chosen at deployment"
+      },
+      "metrics": {
+        "public": false,
+        "chain": "anvil",
+        "contract": "0xb7278a61aa25c888815afc32ad3cc52ff24fe575",
+        "level1": {
+          "reviewers": 3,
+          "threshold": 2
+        },
+        "level2": {
+          "reviewers": 5,
+          "threshold": 3
+        },
+        "splitEscalated": true,
+        "secondSetQuorumRequired": true,
+        "escalatedSettles": true,
+        "unanimousNotEscalated": true,
+        "balanceConserved": true,
+        "measuredAt": "2026-12-23T18:02:49.425Z",
+        "measuredNodeVersion": "v24.10.0"
+      }
+    },
+    {
+      "id": "28-appeal-window",
+      "result": {
+        "passed": true,
+        "reason": "one anvil deployment with a 3600 s appeal window and a 0.002 ETH appeal bond: an upheld verdict was held (no funds moved), finalize before the window closed was refused, an appeal without the bond was refused, a bonded appeal reopened the round in the 3-of-5 set which then rejected and cancelled the slash, and an unappealed verdict finalized after the window; the window is a delay with one escalation, not a court"
+      },
+      "metrics": {
+        "public": false,
+        "chain": "anvil",
+        "contract": "0xcbeaf3bde82155f56486fb5a1072cb8baaf547cc",
+        "appealWindowSeconds": 3600,
+        "appealBondWei": "2000000000000000",
+        "verdictHeldInWindow": true,
+        "finalizeBeforeWindowRefused": true,
+        "appealRequiresBond": true,
+        "appealReopensReview": true,
+        "appealRejectionCancels": true,
+        "finalizeAfterWindow": true,
+        "balanceConserved": true,
+        "measuredAt": "2026-12-23T18:02:50.291Z",
         "measuredNodeVersion": "v24.10.0"
       }
     }
   ],
   "summary": {
-    "total": 26,
-    "passed": 26,
+    "total": 28,
+    "passed": 28,
     "failed": 0,
     "allPassed": true,
     "finishedAt": "2026-10-29T20:27:16.228Z"

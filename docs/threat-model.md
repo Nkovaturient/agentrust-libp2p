@@ -61,6 +61,8 @@ We assume the adversary **cannot**:
 | Revocation mesh split | `scenario-14-revocation-eclipse` | Verifier has a mesh peer who is not the issuer and still accepts; sync then rejects. Loopback, not WAN |
 | Offline-precomputed issuance work | `scenario-15-issuance-work` | Issuer challenge must be live; nonce bound to issuer + subject. 8 bits is a smoke test |
 | Free challenge veto | `scenario-24-challenge-adjudication` | A challenge needs a bond and a review verdict; a rejected proposal forfeits the proposer bond, an approved one forfeits the challenge bond |
+| Captured 2-of-3 quorum | `scenario-27-escalated-review` | A split first-level verdict escalates to a disjoint 3-of-5 set; a captured 2-of-3 cannot settle alone. Second set is chosen at deployment |
+| Wrongful slash before finality | `scenario-28-appeal-window` | Upheld verdict held 3600 s; appeal with 0.002 ETH bond reopens a 3-of-5 review that can cancel. One appeal only |
 | Reentrancy through a reviewer's `receive()` | `scenario-26-reviewer-stake` | `ReentrantReviewer.sol` reenters `adjudicate`; stakes are zeroed before any payout, state closes before interactions, and `nonReentrant` guards `settle`/`adjudicate`/`withdraw`. The nested call fails, the attacker gets one bond, an unrelated bond is untouched. A mutation that pays before clearing state fails the test |
 | Late vote after the review window | `scenario-26-reviewer-stake` | `review` refuses a vote once `reviewUnlock` has passed (`lateVoteRefused`), so a lapsed round cannot be flipped; the lapse cancels |
 | Hostile payee that reverts on receive | `scenario-26-reviewer-stake` | Its share is skipped and stays in the lock; the settlement still completes (`receiveRevertDoesNotBlock`, `skippedShareRetained`) |

@@ -148,7 +148,7 @@
 
 <!-- STATS -->
 <div class="stats fade-in">
-  <div class="stat"><div class="stat-n">26</div><div class="stat-l">Measured Scenarios <span style="font-size:10px;opacity:.7">(19 local + 1 public path + 5 on-chain + 1 Base Sepolia)</span></div></div>
+  <div class="stat"><div class="stat-n">28</div><div class="stat-l">Measured Scenarios <span style="font-size:10px;opacity:.7">(19 local + 1 public path + 7 on-chain + 1 Base Sepolia)</span></div></div>
   <div class="stat"><div class="stat-n">62</div><div class="stat-l">Unit Tests</div></div>
   <div class="stat"><div class="stat-n">8</div><div class="stat-l">Max Delegation Depth</div></div>
   <div class="stat"><div class="stat-n">5</div><div class="stat-l">Docker Containers</div></div>
@@ -272,10 +272,10 @@
 
 <!-- EXPERIMENTS -->
 <section id="experiments" class="fade-in">
-  <div class="section-tag">26 Measured Scenarios</div>
+  <div class="section-tag">28 Measured Scenarios</div>
   <div class="sep"></div>
   <h2>What was <span class="hl">tested &amp; proven</span></h2>
-  <p class="lead">Every row is one scenario in <code style="font-family:monospace;color:var(--amber)">results/experiment-run-canonical.json</code> (26/26 passed) and one section in paper §6. Docker runs 01–05 only. Nothing here is a claim we did not run.</p>
+  <p class="lead">Every row is one scenario in <code style="font-family:monospace;color:var(--amber)">results/experiment-run-canonical.json</code> (28/28 passed) and one section in paper §6. Docker runs 01–05 only. Nothing here is a claim we did not run.</p>
   <table class="scenario-table">
     <thead><tr><th>#</th><th>Scenario</th><th>What it measures</th><th>Key metric</th></tr></thead>
     <tbody>
@@ -305,6 +305,8 @@
       <tr><td class="code">24</td><td><strong>Challenge adjudication</strong></td><td>Bonded challenge, reviewer verdict, bonds forfeited on the losing side</td><td>Reject cancels + forfeits proposer bond; approve settles + forfeits challenge bond; lapsed review cancels fail-open</td></tr>
       <tr><td class="code">25</td><td><strong>Multisig adjudication</strong></td><td>2-of-3 proposers and a disjoint 2-of-3 reviewer set</td><td>One proposer cannot settle; one reviewer cannot decide; outsider and proposer keys refused</td></tr>
       <tr><td class="code">26</td><td><strong>Staked reviewers</strong></td><td>Every review vote carries a bond</td><td>Review without the bond refused; the losing side forfeits to the treasury; winners refunded; three hostile reviewer contracts (reenter, revert on receive, lose-and-reenter) refused; a balance == Σ accounted invariant holds after every round</td></tr>
+      <tr><td class="code">27</td><td><strong>Escalated review</strong></td><td>A split 2-of-3 verdict hands the round to a disjoint 3-of-5 set</td><td>Two of five cannot decide; three can; unanimous verdicts skip escalation</td></tr>
+      <tr><td class="code">28</td><td><strong>Appeal window</strong></td><td>Upheld verdict held; bonded appeal reopens the second set</td><td>Finalize refused inside the window; appeal rejects and cancels; unappealed verdict finalizes</td></tr>
     </tbody>
   </table>
 
@@ -353,7 +355,7 @@
       </a>
       <figcaption>
         <div class="sph">5 — Submission gate</div>
-        <div class="spsub"><code style="font-family:monospace;font-size:11px">npm run verify</code> in one run: 54 tests, then <code style="font-family:monospace;font-size:11px">PASS 01</code>–<code style="font-family:monospace;font-size:11px">18</code> from the local experiment, then the canonical check <code style="font-family:monospace;font-size:11px">allPassed=true (local, 26 scenarios)</code>. The 18-bit median printed here is that run, not the committed 54.298 ms.</div>
+        <div class="spsub"><code style="font-family:monospace;font-size:11px">npm run verify</code> in one run: 54 tests, then <code style="font-family:monospace;font-size:11px">PASS 01</code>–<code style="font-family:monospace;font-size:11px">18</code> from the local experiment, then the canonical check <code style="font-family:monospace;font-size:11px">allPassed=true (local, 28 scenarios)</code>. The 18-bit median printed here is that run, not the committed 54.298 ms.</div>
       </figcaption>
     </figure>
     <figure class="shot">
@@ -406,7 +408,7 @@
       <tr><td>16 public path</td><td><code style="font-family:monospace;font-size:11px">npm run experiment:wan</code> + <code style="font-family:monospace;font-size:11px">npm run experiment:wan-issuer</code></td><td>canonical → <code style="font-family:monospace;font-size:11px">16-wan-revocation-delay.metrics.propagationMs</code></td></tr>
       <tr><td>Latency medians</td><td><code style="font-family:monospace;font-size:11px">npm run experiment:bench</code></td><td><code style="font-family:monospace;font-size:11px">results/bench-summary.json</code> · <code style="font-family:monospace;font-size:11px">medianOfPerRunMedians</code></td></tr>
       <tr><td>Unit tests</td><td><code style="font-family:monospace;font-size:11px">npm test</code></td><td>62 tests, 20 suites; logs to stdout</td></tr>
-      <tr><td>Submission gate</td><td><code style="font-family:monospace;font-size:11px">npm run verify</code></td><td>prints <code style="font-family:monospace;font-size:11px">[verify] canonical … allPassed=true (local, 26 scenarios)</code></td></tr>
+      <tr><td>Submission gate</td><td><code style="font-family:monospace;font-size:11px">npm run verify</code></td><td>prints <code style="font-family:monospace;font-size:11px">[verify] canonical … allPassed=true (local, 28 scenarios)</code></td></tr>
     </tbody>
   </table>
 </section>
@@ -522,7 +524,7 @@
   <div class="card-grid">
     <div class="card"><h3>§1–3 — Problem &amp; Model</h3><p>Identity vs authorization split. Threat model: forgery, replay, Sybil, delegation abuse. Capability token format and semantics.</p><span class="tag tag-done">Draft complete</span></div>
     <div class="card"><h3>§4–5 — Protocol &amp; Implementation</h3><p>Issue / delegate / verify / revoke protocol spec. TrustManager design. GossipSub revocation propagation path.</p><span class="tag tag-done">Draft complete</span></div>
-    <div class="card"><h3>§6 — Evaluation</h3><p>Reports only <em>measured</em> results: scenarios 01–26, per-depth timings, Docker mesh propagation, 18-bit issuance cost, a stake gate, its evidence, and a 2-of-3 arbiter threshold. All raw JSON in /results.</p><span class="tag tag-done">Measured results</span></div>
+    <div class="card"><h3>§6 — Evaluation</h3><p>Reports only <em>measured</em> results: scenarios 01–28, per-depth timings, Docker mesh propagation, 18-bit issuance cost, a stake gate, its evidence, and a 2-of-3 arbiter threshold. All raw JSON in /results.</p><span class="tag tag-done">Measured results</span></div>
     <div class="card"><h3>§7 — Future Work</h3><p>Stake with a real on-chain asset. Peer ID rotation. Published reputation. A ZK proof of an Ed25519 chain. A revocation loss rate.</p><span class="tag tag-plan">Honest scope</span></div>
   </div>
   <div style="margin-top:24px"><a class="btn-primary" href="https://github.com/Nkovaturient/agentrust-libp2p/blob/main/paper/Agentrust-Libp2p.md" target="_blank">Read paper draft on GitHub →</a></div>

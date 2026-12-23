@@ -29,6 +29,8 @@
 | Proposer threshold | K-of-N distinct proposer approvals + dispute window before `settle` | 23 (anvil); set is a constructor choice |
 | Challenge adjudication | Bonded challenge, reviewer verdict, bonds forfeited on the losing side | 24 (1-of-1), 25 (2-of-3 disjoint) on anvil |
 | Reviewer stake | Review vote carries `reviewerBond`; the losing side forfeits to the treasury | 26 (anvil); flat bond, captured quorum still wins |
+| Escalation | Split first-level verdict moves to a disjoint second reviewer set (3-of-5) | 27 (anvil); one-shot, sets chosen at deployment |
+| Appeal window | Upheld verdict held; bonded appeal reopens the second set | 28 (anvil); one appeal, not iterated |
 | Settlement ordering | Stakes zeroed and state closed before any ETH leaves; `nonReentrant` on `settle`/`adjudicate`/`withdraw`; no vote after `reviewUnlock` | 26 (hostile-reviewer contract; a pay-before-clear mutation fails the row) |
 | Public-network gate | Same gate on Base Sepolia, confirmations pinned in the snapshot | 22 (fork-verified; public row needs a funded key) |
 | Public-path revocation delay | Verifier-local time from the revoke request until the local registry has the token | 16 (one public sample); not a loss rate |
