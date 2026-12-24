@@ -877,11 +877,71 @@
         "measuredAt": "2026-12-23T18:02:50.291Z",
         "measuredNodeVersion": "v24.10.0"
       }
+    },
+    {
+      "id": "29-stake-public-multisig",
+      "result": {
+        "passed": true,
+        "reason": "one Base Sepolia deployment of the scenario 27/28 StakeLock ABI: 2-of-3 proposers reached the threshold, a challenge opened the 2-of-3 first reviewer set, a split verdict escalated to a disjoint 3-of-5 second set where two votes could not decide and three upheld, the upheld verdict was held for the appeal window and an early finalize was refused, a bonded appeal reopened the round and the second set rejected and cancelled the slash, and an unappealed verdict finalized after the window; one testnet sample, not a cost curve or a finality claim"
+      },
+      "metrics": {
+        "public": true,
+        "chain": "base-sepolia",
+        "chainId": 84532,
+        "contract": "0xe6da95287a4c0209eaf339005b03f66046b62135",
+        "confirmations": 2,
+        "proposers": 3,
+        "proposerThreshold": 2,
+        "reviewers": 3,
+        "reviewerThreshold": 2,
+        "reviewers2": 5,
+        "reviewer2Threshold": 3,
+        "setsDisjoint": true,
+        "disputeWindowSeconds": 3600,
+        "reviewWindowSeconds": 1800,
+        "appealWindowSeconds": 60,
+        "bondsWei": {
+          "slash": "100000000000000",
+          "challenge": "100000000000000",
+          "reviewer": "50000000000000",
+          "appeal": "100000000000000"
+        },
+        "splitEscalated": true,
+        "secondSetQuorumRequired": true,
+        "verdictHeldInWindow": true,
+        "finalizeBeforeWindowRefused": true,
+        "appealRequiresBond": true,
+        "appealReopensReview": true,
+        "appealRejectionCancels": true,
+        "secondRoundHeld": true,
+        "finalizeAfterWindow": true,
+        "balanceConserved": true,
+        "accountingSurplusWei": {
+          "cancelled": "500000000000000",
+          "settled": "1000000000000000"
+        },
+        "headBlockNumber": 76061207,
+        "secondApprovalTxHash": "0x4f0f9e52ceadd7a6e5357e2b3e21d05e7e3dfcb0830a925e5c5390928e29fa79",
+        "challengeTxHash": "0x5f768e50e33fcaace843b9b9c6eac6604c17c61ff1e25365b84c02158d866ef7",
+        "rejectReasons": {
+          "quorum": "The contract function \"adjudicate\" reverted with the following reason:\nreview pending review pending [object Object]",
+          "earlyFinalize": "The contract function \"finalize\" reverted with the following reason:\nappeal window open appeal window open [object Objec",
+          "bareAppeal": "The contract function \"appeal\" reverted with the following reason:\nappeal bond appeal bond [object Object]"
+        },
+        "latencyMs": {
+          "deploy": 0,
+          "funding": 20390,
+          "send": 35428
+        },
+        "deployLatencyMs": 836,
+        "measuredAt": "2026-12-24T17:41:50.324Z",
+        "measuredNodeVersion": "v24.10.0"
+      }
     }
   ],
   "summary": {
-    "total": 28,
-    "passed": 28,
+    "total": 29,
+    "passed": 29,
     "failed": 0,
     "allPassed": true,
     "finishedAt": "2026-10-29T20:27:16.228Z"

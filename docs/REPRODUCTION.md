@@ -61,6 +61,41 @@ npm run experiment:stake:public
 
 A local RPC is only accepted with `STAKE_ALLOW_LOCAL_RPC=1`, and the row is then marked `base-sepolia-fork`.
 
+Base Sepolia parity for the scenario 27/28 contract (row 29). Same key and RPC; it generates nine
+actor keys in-process and funds each from the deployer, so give the deployer about 0.02 ETH of
+headroom. It also needs to sit out the appeal window (default 60 s):
+
+```bash
+npm run experiment:stake:public:multisig
+# optional: STAKE_APPEAL_WINDOW, STAKE_REVIEW_WINDOW, STAKE_DISPUTE_WINDOW,
+#           STAKE_SLASH_BOND_ETH, STAKE_CHALLENGE_BOND_ETH, STAKE_REVIEWER_BOND_ETH,
+#           STAKE_APPEAL_BOND_ETH, STAKE_ACTOR_FLOAT_ETH, STAKE_MIN_HEADROOM_ETH
+```
+
+Row 22 (the 1-of-1 sample) still deploys the same 13-argument contract with an empty second set and
+zero windows, which reproduces the 20–26 behaviour.
+
+### Measured row 29 (Base Sepolia, 2026-12-24)
+
+One run against `https://sepolia.base.org`, contract `0xe6da95287a4c0209eaf339005b03f66046b62135`,
+head block 76061207, 2 confirmations, node v24.10.0: 2-of-3 proposers, 2-of-3 first reviewer set,
+disjoint 3-of-5 second set, dispute window 3600 s, review window 1800 s, appeal window 60 s, bonds
+0.0001 / 0.0001 / 0.00005 / 0.0001 ETH (slash / challenge / reviewer / appeal). Deploy latency
+836 ms; 9 actor funding transactions 20.4 s; the 35 settlement transactions 35.4 s total.
+
+One wallet, eleven signers — how the multisig is enforced with a single funder:
+
+- The deployer only **funded** the ten other addresses (gas + bonds). It never votes for them:
+  `slash` / `review` / `review2` / `appeal` read `msg.sender`, and `StakeLock` refuses a sender
+  outside the constructor sets (`not reviewer`), a second vote from the same key (`already
+  approved` / `already reviewed`), and a vote after the round closes.
+- So the deployer cannot reach 2-of-3 alone, cannot carry the split 2-of-3 to a verdict, and
+  cannot decide the 3-of-5 set. That is what the row asserts (`secondSetQuorumRequired`,
+  `appealRejectionCancels`).
+- Honest limit: the nine actor keys were generated in the same process, so one operator still
+  holds all of them. The run proves the *threshold mechanics* on a public testnet, not signer
+  independence. A real deployment needs operators who do not share a funder or a key store.
+
 Five-run medians (optional, longer):
 
 ```bash

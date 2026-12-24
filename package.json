@@ -18,7 +18,8 @@
         "docker:env": "node docker/scripts/gen-testnet-env.mjs",
         "dev": "node packages/node/src/index.js",
         "experiment:stake": "node scripts/run-stake-sample.mjs",
-        "experiment:stake:public": "node scripts/run-stake-public.mjs"
+        "experiment:stake:public": "node scripts/run-stake-public.mjs",
+        "experiment:stake:public:multisig": "node scripts/run-stake-public-multisig.mjs"
     },
     "devDependencies": {
         "jest": "^29.7.0",

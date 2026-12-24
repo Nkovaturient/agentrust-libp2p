@@ -123,9 +123,15 @@ async function main () {
   const deployHash = await walletClient.deployContract({
     abi,
     bytecode,
-    // 1-of-1 proposer (the deployer by default), one reviewer, no bonds: the
-    // simplest deployment that still supports a challenge round.
-    args: [[arbiter], 1n, [arbiter], 1n, BigInt(DISPUTE_WINDOW_SECONDS), BigInt(REVIEW_WINDOW_SECONDS), 0n, 0n, 0n]
+    // 1-of-1 proposer (the deployer by default), one reviewer, no bonds, no
+    // second reviewer set and no appeal window: the simplest deployment that
+    // still supports a challenge round. Empty second set + zero windows keep
+    // the scenario 20-26 behaviour; scenario 29 measures the 27/28 sets.
+    args: [
+      [arbiter], 1n, [arbiter], 1n, [], 0n,
+      BigInt(DISPUTE_WINDOW_SECONDS), BigInt(REVIEW_WINDOW_SECONDS), 0n,
+      0n, 0n, 0n, 0n
+    ]
   })
   let deployLatencyMs = 0
   const deployReceipt = await waitForConfirmations(publicClient, deployHash, confirmations, ({ latencyMs }) => {
