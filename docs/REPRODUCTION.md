@@ -81,7 +81,7 @@ One run against `https://sepolia.base.org`, contract `0xe6da95287a4c0209eaf33900
 head block 76061207, 2 confirmations, node v24.10.0: 2-of-3 proposers, 2-of-3 first reviewer set,
 disjoint 3-of-5 second set, dispute window 3600 s, review window 1800 s, appeal window 60 s, bonds
 0.0001 / 0.0001 / 0.00005 / 0.0001 ETH (slash / challenge / reviewer / appeal). Deploy latency
-836 ms; 9 actor funding transactions 20.4 s; the 35 settlement transactions 35.4 s total.
+836 ms; 9 actor funding transactions 20.4 s; the 25 settlement transactions 35.4 s total (1 deploy + 9 funding + 25 settlement = 35 transactions).
 
 One wallet, eleven signers — how the multisig is enforced with a single funder:
 

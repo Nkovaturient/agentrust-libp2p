@@ -52,8 +52,9 @@ if (
   || !ids.includes('26-reviewer-stake')
   || !ids.includes('27-escalated-review')
   || !ids.includes('28-appeal-window')
+  || !ids.includes('29-stake-public-multisig')
 ) {
-  console.error('[verify] results/experiment-run-canonical.json is missing the 27-row pass including 06 through 28 (scenario 22 is appended only by `npm run experiment:stake:public`)')
+  console.error('[verify] results/experiment-run-canonical.json is missing the pass including 06 through 29 (scenarios 22 and 29 are appended by `npm run experiment:stake:public` and `npm run experiment:stake:public:multisig`)')
   process.exit(1)
 }
 
