@@ -675,210 +675,6 @@
       }
     },
     {
-      "id": "20-stake-sample",
-      "result": {
-        "passed": true,
-        "reason": "one anvil deployment of StakeLock: an unstaked root was refused as root stake missing, accepted after 0.001 ETH was locked on chain, and refused as root stake slashed after the arbiter proposed a slash carrying a double-issue evidence hash; the slashed root could not sign; the contract binds the evidence hash and does not judge it; one sample of plumbing, not a cost, liveness, or finality claim"
-      },
-      "metrics": {
-        "public": false,
-        "chain": "anvil",
-        "chainId": 31337,
-        "contract": "0x5fbdb2315678afecb367f032d93f642f64180aa3",
-        "blockNumber": 3,
-        "blockHash": "0x77ba5ec3ad1472ee8d76ee741eccb2d756f23c74a97e10fcf6b821f52e50e088",
-        "bondWei": 1000000000000000,
-        "lockSeconds": 3600,
-        "unstakedRejected": true,
-        "stakedAccepted": true,
-        "slashedRejected": true,
-        "slashedMintBlocked": true,
-        "evidenceOnChain": true,
-        "evidenceHash": "0x5082e7fa76cc49c3e37a74add9f47a9e29503e498d944de0b6f048c856dfc25c",
-        "evidenceKind": "double-issue",
-        "disputeWindowSeconds": 86400,
-        "rejectReasons": {
-          "unstaked": "root stake missing",
-          "slashed": "root stake slashed"
-        },
-        "measuredAt": "2026-12-23T18:02:45.124Z",
-        "measuredNodeVersion": "v24.10.0"
-      }
-    },
-    {
-      "id": "23-arbiter-threshold",
-      "result": {
-        "passed": true,
-        "reason": "one anvil deployment with a 2-of-3 proposer set: a single approval could not settle (threshold not met), a second distinct approval plus the elapsed dispute window settled the bond, and a challenge stopped settlement (settle reverted challenge pending) and handed the round to the reviewer; the proposer set is a constructor choice and proceeds go to one treasury address, so this measures the threshold mechanism, not decentralised justice"
-      },
-      "metrics": {
-        "public": false,
-        "chain": "anvil",
-        "contract": "0x9fe46736679d2d9a65f0992f2272de9f3c7fa6e0",
-        "arbiters": 3,
-        "threshold": 2,
-        "approvalsBeforeSettle": 2,
-        "requiredApprovals": 2,
-        "disputeWindowSeconds": 86400,
-        "bondWei": 1000000000000000,
-        "thresholdRefusedEarlySettle": true,
-        "thresholdSettled": true,
-        "challengeBlocksSettle": true,
-        "challengeOpensReview": true,
-        "measuredAt": "2026-12-23T18:02:45.602Z",
-        "measuredNodeVersion": "v24.10.0"
-      }
-    },
-    {
-      "id": "24-challenge-adjudication",
-      "result": {
-        "passed": true,
-        "reason": "one anvil deployment with a 1-of-1 proposer and a 1-of-1 reviewer on distinct keys: a bonded challenge moved the bond to CHALLENGED, a reviewer reject cancelled it and forfeited the proposer bond, the same evidence could be proposed again, new evidence was refused while a round was live, a reviewer approve settled it and forfeited the challenge bond, and a lapsed review window cancelled with both bonds returned; the verdict is a recomputation the reviewer does off-chain, not an on-chain judgement"
-      },
-      "metrics": {
-        "public": false,
-        "chain": "anvil",
-        "contract": "0xa513e6e4b8f2a923d98304ec87f64353c4d5c853",
-        "proposers": 1,
-        "proposerThreshold": 1,
-        "reviewers": 1,
-        "reviewerThreshold": 1,
-        "reviewerIsDistinctKey": true,
-        "slashBondWei": 1000000000000000,
-        "challengeBondWei": 1000000000000000,
-        "reviewWindowSeconds": 3600,
-        "challengedState": true,
-        "rejectVerdictCancels": true,
-        "reProposalAllowed": true,
-        "secondEvidenceRefused": true,
-        "approveVerdictSettles": true,
-        "lapsedReviewCancels": true,
-        "measuredAt": "2026-12-23T18:02:46.139Z",
-        "measuredNodeVersion": "v24.10.0"
-      }
-    },
-    {
-      "id": "25-multisig-adjudication",
-      "result": {
-        "passed": true,
-        "reason": "one anvil deployment with 2-of-3 proposers and a disjoint 2-of-3 reviewer set: one proposer approval could not settle, a second opened the round, one reviewer vote could not decide, an address outside the reviewer set and a proposer key were both refused as not reviewer, and two reviewer approvals settled the bond; two colluding keys are needed on each side, which raises the trust count without removing it"
-      },
-      "metrics": {
-        "public": false,
-        "chain": "anvil",
-        "contract": "0x68b1d87f95878fe05b998f19b66f4baba5de1aed",
-        "proposers": 3,
-        "proposerThreshold": 2,
-        "reviewers": 3,
-        "reviewerThreshold": 2,
-        "setsDisjoint": true,
-        "slashBondWei": 1000000000000000,
-        "challengeBondWei": 1000000000000000,
-        "reviewWindowSeconds": 3600,
-        "oneProposerRefused": true,
-        "oneReviewerRefused": true,
-        "outsiderRefused": true,
-        "twoReviewersSettle": true,
-        "measuredAt": "2026-12-23T18:02:46.835Z",
-        "measuredNodeVersion": "v24.10.0"
-      }
-    },
-    {
-      "id": "26-reviewer-stake",
-      "result": {
-        "passed": true,
-        "reason": "one anvil deployment with 2-of-3 proposers and 2-of-3 staked reviewers: a review without the reviewer bond was refused, two approve votes carried the verdict, the reviewer who voted against a decided verdict forfeited its bond to the treasury, and the reviewers on the winning side were refunded; a hostile reviewer contract that reentered adjudicate from its receive() was refused, was paid exactly one bond, an unrelated 0.05 ETH bond in the same contract was untouched, and a vote after the review window was refused (review closed); a reviewer on the losing side now pays, which is the only thing here that costs a wrong vote"
-      },
-      "metrics": {
-        "public": false,
-        "chain": "anvil",
-        "contract": "0x4ed7c70f96b99c776995fb64377f0d4ab3b0e1c1",
-        "proposers": 3,
-        "proposerThreshold": 2,
-        "reviewers": 3,
-        "reviewerThreshold": 2,
-        "reviewerBondWei": 1000000000000000,
-        "slashBondWei": 1000000000000000,
-        "challengeBondWei": 1000000000000000,
-        "bondRequired": true,
-        "stakedVerdictSettled": true,
-        "losingReviewerForfeited": true,
-        "winningReviewerMadeWhole": true,
-        "treasuryGainedLosingBond": true,
-        "reentrantReviewerBlocked": true,
-        "attackerReachedFallback": true,
-        "attackerCalls": 1,
-        "paidExactlyOnce": true,
-        "victimBondIntact": true,
-        "lateVoteRefused": true,
-        "receiveRevertDoesNotBlock": true,
-        "skippedShareRetained": true,
-        "loserHadNoCallback": true,
-        "lapsedReentryBlocked": true,
-        "balanceConserved": true,
-        "accountingSurplusWei": {
-          "staked": "0",
-          "attack": "0",
-          "lose": "0",
-          "lapse": "0",
-          "revert": "1000000000000000"
-        },
-        "reentrantReviewer": "0x7a2088a1bFc9d81c55368AE168C2C02570cB814F",
-        "measuredAt": "2026-12-23T18:02:48.708Z",
-        "measuredNodeVersion": "v24.10.0"
-      }
-    },
-    {
-      "id": "27-escalated-review",
-      "result": {
-        "passed": true,
-        "reason": "one anvil deployment with a 2-of-3 first reviewer set and a disjoint 3-of-5 second set: a 2-of-3 verdict with one dissent escalated instead of settling, two of five in the second set could not decide (review pending), three of five settled it, and a unanimous first-level verdict settled without escalation; a captured 2-of-3 alone can no longer settle a contested slash, but the second set is still chosen at deployment"
-      },
-      "metrics": {
-        "public": false,
-        "chain": "anvil",
-        "contract": "0xb7278a61aa25c888815afc32ad3cc52ff24fe575",
-        "level1": {
-          "reviewers": 3,
-          "threshold": 2
-        },
-        "level2": {
-          "reviewers": 5,
-          "threshold": 3
-        },
-        "splitEscalated": true,
-        "secondSetQuorumRequired": true,
-        "escalatedSettles": true,
-        "unanimousNotEscalated": true,
-        "balanceConserved": true,
-        "measuredAt": "2026-12-23T18:02:49.425Z",
-        "measuredNodeVersion": "v24.10.0"
-      }
-    },
-    {
-      "id": "28-appeal-window",
-      "result": {
-        "passed": true,
-        "reason": "one anvil deployment with a 3600 s appeal window and a 0.002 ETH appeal bond: an upheld verdict was held (no funds moved), finalize before the window closed was refused, an appeal without the bond was refused, a bonded appeal reopened the round in the 3-of-5 set which then rejected and cancelled the slash, and an unappealed verdict finalized after the window; the window is a delay with one escalation, not a court"
-      },
-      "metrics": {
-        "public": false,
-        "chain": "anvil",
-        "contract": "0xcbeaf3bde82155f56486fb5a1072cb8baaf547cc",
-        "appealWindowSeconds": 3600,
-        "appealBondWei": "2000000000000000",
-        "verdictHeldInWindow": true,
-        "finalizeBeforeWindowRefused": true,
-        "appealRequiresBond": true,
-        "appealReopensReview": true,
-        "appealRejectionCancels": true,
-        "finalizeAfterWindow": true,
-        "balanceConserved": true,
-        "measuredAt": "2026-12-23T18:02:50.291Z",
-        "measuredNodeVersion": "v24.10.0"
-      }
-    },
-    {
       "id": "29-stake-public-multisig",
       "result": {
         "passed": true,
@@ -937,11 +733,297 @@
         "measuredAt": "2026-12-24T17:41:50.324Z",
         "measuredNodeVersion": "v24.10.0"
       }
+    },
+    {
+      "id": "20-stake-sample",
+      "result": {
+        "passed": true,
+        "reason": "one anvil deployment of StakeLock: an unstaked root was refused as root stake missing, accepted after 0.001 ETH was locked on chain, and refused as root stake slashed after the arbiter proposed a slash carrying a double-issue evidence hash; the slashed root could not sign; the contract binds the evidence hash and does not judge it; one sample of plumbing, not a cost, liveness, or finality claim"
+      },
+      "metrics": {
+        "public": false,
+        "chain": "anvil",
+        "chainId": 31337,
+        "contract": "0x5fbdb2315678afecb367f032d93f642f64180aa3",
+        "blockNumber": 3,
+        "blockHash": "0x1588bac9babea4d3e199b5948f2d6a0e5665a429986a5ba6c86ea943d8ca3f47",
+        "bondWei": 1000000000000000,
+        "lockSeconds": 3600,
+        "unstakedRejected": true,
+        "stakedAccepted": true,
+        "slashedRejected": true,
+        "slashedMintBlocked": true,
+        "evidenceOnChain": true,
+        "evidenceHash": "0xa95908fba559cb54df7b2052e28724c5df6a4ee2aa50aef996c45b5789dc03e7",
+        "evidenceKind": "double-issue",
+        "disputeWindowSeconds": 86400,
+        "rejectReasons": {
+          "unstaked": "root stake missing",
+          "slashed": "root stake slashed"
+        },
+        "measuredAt": "2026-12-26T11:39:29.278Z",
+        "measuredNodeVersion": "v24.10.0"
+      }
+    },
+    {
+      "id": "23-arbiter-threshold",
+      "result": {
+        "passed": true,
+        "reason": "one anvil deployment with a 2-of-3 proposer set: a single approval could not settle (threshold not met), a second distinct approval plus the elapsed dispute window settled the bond, and a challenge stopped settlement (settle reverted challenge pending) and handed the round to the reviewer; the proposer set is a constructor choice and proceeds go to one treasury address, so this measures the threshold mechanism, not decentralised justice"
+      },
+      "metrics": {
+        "public": false,
+        "chain": "anvil",
+        "contract": "0x9fe46736679d2d9a65f0992f2272de9f3c7fa6e0",
+        "arbiters": 3,
+        "threshold": 2,
+        "approvalsBeforeSettle": 2,
+        "requiredApprovals": 2,
+        "disputeWindowSeconds": 86400,
+        "bondWei": 1000000000000000,
+        "thresholdRefusedEarlySettle": true,
+        "thresholdSettled": true,
+        "challengeBlocksSettle": true,
+        "challengeOpensReview": true,
+        "measuredAt": "2026-12-26T11:39:29.755Z",
+        "measuredNodeVersion": "v24.10.0"
+      }
+    },
+    {
+      "id": "24-challenge-adjudication",
+      "result": {
+        "passed": true,
+        "reason": "one anvil deployment with a 1-of-1 proposer and a 1-of-1 reviewer on distinct keys: a bonded challenge moved the bond to CHALLENGED, a reviewer reject cancelled it and forfeited the proposer bond, the same evidence could be proposed again, new evidence was refused while a round was live, a reviewer approve settled it and forfeited the challenge bond, and a lapsed review window cancelled with both bonds returned; the verdict is a recomputation the reviewer does off-chain, not an on-chain judgement"
+      },
+      "metrics": {
+        "public": false,
+        "chain": "anvil",
+        "contract": "0xa513e6e4b8f2a923d98304ec87f64353c4d5c853",
+        "proposers": 1,
+        "proposerThreshold": 1,
+        "reviewers": 1,
+        "reviewerThreshold": 1,
+        "reviewerIsDistinctKey": true,
+        "slashBondWei": 1000000000000000,
+        "challengeBondWei": 1000000000000000,
+        "reviewWindowSeconds": 3600,
+        "challengedState": true,
+        "rejectVerdictCancels": true,
+        "reProposalAllowed": true,
+        "secondEvidenceRefused": true,
+        "approveVerdictSettles": true,
+        "lapsedReviewCancels": true,
+        "measuredAt": "2026-12-26T11:39:30.300Z",
+        "measuredNodeVersion": "v24.10.0"
+      }
+    },
+    {
+      "id": "25-multisig-adjudication",
+      "result": {
+        "passed": true,
+        "reason": "one anvil deployment with 2-of-3 proposers and a disjoint 2-of-3 reviewer set: one proposer approval could not settle, a second opened the round, one reviewer vote could not decide, an address outside the reviewer set and a proposer key were both refused as not reviewer, and two reviewer approvals settled the bond; two colluding keys are needed on each side, which raises the trust count without removing it"
+      },
+      "metrics": {
+        "public": false,
+        "chain": "anvil",
+        "contract": "0x68b1d87f95878fe05b998f19b66f4baba5de1aed",
+        "proposers": 3,
+        "proposerThreshold": 2,
+        "reviewers": 3,
+        "reviewerThreshold": 2,
+        "setsDisjoint": true,
+        "slashBondWei": 1000000000000000,
+        "challengeBondWei": 1000000000000000,
+        "reviewWindowSeconds": 3600,
+        "oneProposerRefused": true,
+        "oneReviewerRefused": true,
+        "outsiderRefused": true,
+        "twoReviewersSettle": true,
+        "measuredAt": "2026-12-26T11:39:31.007Z",
+        "measuredNodeVersion": "v24.10.0"
+      }
+    },
+    {
+      "id": "26-reviewer-stake",
+      "result": {
+        "passed": true,
+        "reason": "one anvil deployment with 2-of-3 proposers and 2-of-3 staked reviewers: a review without the reviewer bond was refused, two approve votes carried the verdict, the reviewer who voted against a decided verdict forfeited its bond to the treasury, and the reviewers on the winning side were refunded; a hostile reviewer contract that reentered adjudicate from its receive() was refused, was paid exactly one bond, an unrelated 0.05 ETH bond in the same contract was untouched, and a vote after the review window was refused (review closed); a reviewer on the losing side now pays, which is the only thing here that costs a wrong vote"
+      },
+      "metrics": {
+        "public": false,
+        "chain": "anvil",
+        "contract": "0x4ed7c70f96b99c776995fb64377f0d4ab3b0e1c1",
+        "proposers": 3,
+        "proposerThreshold": 2,
+        "reviewers": 3,
+        "reviewerThreshold": 2,
+        "reviewerBondWei": 1000000000000000,
+        "slashBondWei": 1000000000000000,
+        "challengeBondWei": 1000000000000000,
+        "bondRequired": true,
+        "stakedVerdictSettled": true,
+        "losingReviewerForfeited": true,
+        "winningReviewerMadeWhole": true,
+        "treasuryGainedLosingBond": true,
+        "reentrantReviewerBlocked": true,
+        "attackerReachedFallback": true,
+        "attackerCalls": 1,
+        "paidExactlyOnce": true,
+        "victimBondIntact": true,
+        "lateVoteRefused": true,
+        "receiveRevertDoesNotBlock": true,
+        "skippedShareRetained": true,
+        "loserHadNoCallback": true,
+        "lapsedReentryBlocked": true,
+        "balanceConserved": true,
+        "accountingSurplusWei": {
+          "staked": "0",
+          "attack": "0",
+          "lose": "0",
+          "lapse": "0",
+          "revert": "1000000000000000"
+        },
+        "reentrantReviewer": "0x7a2088a1bFc9d81c55368AE168C2C02570cB814F",
+        "measuredAt": "2026-12-26T11:39:32.877Z",
+        "measuredNodeVersion": "v24.10.0"
+      }
+    },
+    {
+      "id": "27-escalated-review",
+      "result": {
+        "passed": true,
+        "reason": "one anvil deployment with a 2-of-3 first reviewer set and a disjoint 3-of-5 second set: a 2-of-3 verdict with one dissent escalated instead of settling, two of five in the second set could not decide (review pending), three of five settled it, and a unanimous first-level verdict settled without escalation; a captured 2-of-3 alone can no longer settle a contested slash, but the second set is still chosen at deployment"
+      },
+      "metrics": {
+        "public": false,
+        "chain": "anvil",
+        "contract": "0xb7278a61aa25c888815afc32ad3cc52ff24fe575",
+        "level1": {
+          "reviewers": 3,
+          "threshold": 2
+        },
+        "level2": {
+          "reviewers": 5,
+          "threshold": 3
+        },
+        "splitEscalated": true,
+        "secondSetQuorumRequired": true,
+        "escalatedSettles": true,
+        "unanimousNotEscalated": true,
+        "balanceConserved": true,
+        "measuredAt": "2026-12-26T11:39:33.612Z",
+        "measuredNodeVersion": "v24.10.0"
+      }
+    },
+    {
+      "id": "28-appeal-window",
+      "result": {
+        "passed": true,
+        "reason": "one anvil deployment with a 3600 s appeal window and a 0.002 ETH appeal bond: an upheld verdict was held (no funds moved), finalize before the window closed was refused, an appeal without the bond was refused, a bonded appeal reopened the round in the 3-of-5 set which then rejected and cancelled the slash, and an unappealed verdict finalized after the window; the window is a delay with one escalation, not a court"
+      },
+      "metrics": {
+        "public": false,
+        "chain": "anvil",
+        "contract": "0xcbeaf3bde82155f56486fb5a1072cb8baaf547cc",
+        "appealWindowSeconds": 3600,
+        "appealBondWei": "2000000000000000",
+        "verdictHeldInWindow": true,
+        "finalizeBeforeWindowRefused": true,
+        "appealRequiresBond": true,
+        "appealReopensReview": true,
+        "appealRejectionCancels": true,
+        "finalizeAfterWindow": true,
+        "balanceConserved": true,
+        "measuredAt": "2026-12-26T11:39:34.506Z",
+        "measuredNodeVersion": "v24.10.0"
+      }
+    },
+    {
+      "id": "30-registry-draw",
+      "result": {
+        "passed": true,
+        "reason": "one anvil deployment with a live reviewer registry: five members joined with their own bond, a member joined and left with the bond returned, a split 2-of-3 verdict drew three distinct members from the registry after the verdict instead of settling, a registry member who was not drawn was refused as not reviewer, one of three drawn could not decide, two of three settled, and the balance invariant held; the set is drawn after the dispute exists, but an adversary who holds most registry bonds still dominates the draw"
+      },
+      "metrics": {
+        "public": false,
+        "chain": "anvil",
+        "contract": "0x21df544947ba3e8b3c32561399e88b52dc8b2823",
+        "drawSize": 3,
+        "posthocThreshold": 2,
+        "registryMembers": 5,
+        "joinedBySelf": true,
+        "registryFilled": true,
+        "leaveRefundsBond": true,
+        "drawnAfterVerdict": true,
+        "drawnCount": 3,
+        "drawnDistinct": true,
+        "drawnFromRegistry": true,
+        "outsiderRefused": true,
+        "drawnQuorumRequired": true,
+        "drawnSetSettles": true,
+        "balanceConserved": true,
+        "measuredAt": "2026-12-26T11:39:35.848Z",
+        "measuredNodeVersion": "v24.10.0"
+      }
+    },
+    {
+      "id": "31-stake-public-draw",
+      "result": {
+        "passed": true,
+        "reason": "one Base Sepolia deployment with drawSize = 3: five registry members joined with their own bond and one joined and left, no second set existed until the verdict, three distinct registry members were drawn after a split 2-of-3 verdict, a member who was not drawn was refused as not reviewer, one of three drew could not decide and two of three settled, and the contract held the bond plus every registry stake; the set is drawn after the dispute exists, and an adversary holding most registry bonds still dominates the draw"
+      },
+      "metrics": {
+        "public": true,
+        "chain": "base-sepolia",
+        "chainId": 84532,
+        "contract": "0x68ef20343c834bb9dd575339deb300ef6fa0f3d5",
+        "confirmations": 2,
+        "proposers": 3,
+        "proposerThreshold": 2,
+        "reviewers": 3,
+        "reviewerThreshold": 2,
+        "drawSize": 3,
+        "posthocThreshold": 2,
+        "registryMembers": 5,
+        "joinedBySelf": true,
+        "registryFilled": true,
+        "drawnAfterVerdict": true,
+        "drawnCount": 3,
+        "drawnDistinct": true,
+        "drawnFromRegistry": true,
+        "outsiderRefused": true,
+        "drawnQuorumRequired": true,
+        "drawnSetSettles": true,
+        "balanceConserved": true,
+        "registryStakeWei": "250000000000000",
+        "signersFundedByDeployer": 10,
+        "signerIndependence": "not claimed: one deployer funded every actor key; the runs prove threshold mechanics, not independent operators",
+        "disputeWindowSeconds": 3600,
+        "reviewWindowSeconds": 1800,
+        "bondsWei": {
+          "slash": "100000000000000",
+          "challenge": "100000000000000",
+          "reviewer": "50000000000000"
+        },
+        "headBlockNumber": 76901819,
+        "rejectReasons": {
+          "quorum": "The contract function \"adjudicate\" reverted with the following reason:\nreview pending review pending [object Object]",
+          "notDrawn": "The contract function \"review2\" reverted with the following reason:\nnot reviewer not reviewer [object Object]"
+        },
+        "latencyMs": {
+          "deploy": 0,
+          "funding": 26361,
+          "send": 21071
+        },
+        "deployLatencyMs": 776,
+        "measuredAt": "2026-12-26T16:23:52.632Z",
+        "measuredNodeVersion": "v24.10.0"
+      }
     }
   ],
   "summary": {
-    "total": 29,
-    "passed": 29,
+    "total": 31,
+    "passed": 31,
     "failed": 0,
     "allPassed": true,
     "finishedAt": "2026-10-29T20:27:16.228Z"

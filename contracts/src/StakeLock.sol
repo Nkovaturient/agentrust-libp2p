@@ -20,6 +20,12 @@ pragma solidity >=0.8.24 <0.10.0;
  * reopens the round in the second reviewer set. Without an appeal, `finalize`
  * pays out after `finalAt`.
  *
+ * Registry and draw: when `drawSize > 0` the second reviewer set is not chosen
+ * at deployment. Anyone may `join` the registry with their own bond, and when a
+ * split verdict escalates (or an appeal reopens the round) `drawSize` members
+ * are drawn from the registry, seeded by the round's own recorded state. A
+ * static `reviewers2` set stays available when the registry is too small.
+ *
  * States: 0 IDLE, 1 PENDING, 2 CHALLENGED, 3 SETTLED, 4 ESCALATED, 5 APPEALABLE.
  *
  * The contract binds `evidenceHash` and records who attested. It cannot judge
@@ -64,6 +70,11 @@ contract StakeLock {
     address[] public reviewers2;
     mapping(address => bool) public isReviewer2;
 
+    address[] public registry;
+    mapping(address => uint256) public registryStake;
+    mapping(bytes32 => address[]) private drawn;
+    mapping(bytes32 => mapping(address => bool)) private isDrawn;
+
     uint256 public immutable proposerThreshold;
     uint256 public immutable reviewerThreshold;
     uint256 public immutable reviewer2Threshold;
@@ -74,6 +85,8 @@ contract StakeLock {
     uint256 public immutable challengeBond;
     uint256 public immutable reviewerBond;
     uint256 public immutable appealBond;
+    uint256 public immutable drawSize;
+    uint256 public immutable posthocThreshold;
 
     bool private entered;
 
@@ -94,6 +107,9 @@ contract StakeLock {
     event SlashCancelled(bytes32 indexed peerIdHash, bytes32 evidenceHash, bool proposerForfeited, bool challengerForfeited);
     event ReviewerPaymentSkipped(bytes32 indexed peerIdHash, address reviewer, uint256 amount);
     event VerdictScheduled(bytes32 indexed peerIdHash, uint64 finalAt);
+    event ReviewerJoined(address indexed reviewer, uint256 stake);
+    event ReviewerLeft(address indexed reviewer, uint256 stake);
+    event SecondSetDrawn(bytes32 indexed peerIdHash, address[] members);
 
     modifier nonReentrant() {
         require(!entered, "reentrant");
@@ -115,7 +131,9 @@ contract StakeLock {
         uint256 slashBond_,
         uint256 challengeBond_,
         uint256 reviewerBond_,
-        uint256 appealBond_
+        uint256 appealBond_,
+        uint256 drawSize_,
+        uint256 posthocThreshold_
     ) {
         require(proposers_.length > 0, "proposers");
         require(proposerThreshold_ > 0 && proposerThreshold_ <= proposers_.length, "proposer threshold");
@@ -138,6 +156,45 @@ contract StakeLock {
         challengeBond = challengeBond_;
         reviewerBond = reviewerBond_;
         appealBond = appealBond_;
+        require(drawSize_ == 0 || (posthocThreshold_ > 0 && posthocThreshold_ <= drawSize_), "posthoc threshold");
+        drawSize = drawSize_;
+        posthocThreshold = posthocThreshold_;
+    }
+
+    /// @notice Join the reviewer registry with your own bond. Draws for future
+    /// rounds may pick you; a draw already recorded is not changed by leaving.
+    function join() external payable {
+        require(drawSize > 0, "no registry");
+        require(msg.value > 0, "registry bond");
+        require(registryStake[msg.sender] == 0, "already joined");
+        registryStake[msg.sender] = msg.value;
+        registry.push(msg.sender);
+        emit ReviewerJoined(msg.sender, msg.value);
+    }
+
+    /// @notice Leave the registry and take the bond back.
+    function leave() external nonReentrant {
+        uint256 amount = registryStake[msg.sender];
+        require(amount > 0, "not joined");
+        registryStake[msg.sender] = 0;
+        uint256 last = registry.length - 1;
+        for (uint256 i = 0; i <= last; i++) {
+            if (registry[i] == msg.sender) {
+                registry[i] = registry[last];
+                registry.pop();
+                break;
+            }
+        }
+        _pay(msg.sender, amount);
+        emit ReviewerLeft(msg.sender, amount);
+    }
+
+    function registrySize() external view returns (uint256) {
+        return registry.length;
+    }
+
+    function drawnOf(bytes32 peerIdHash) external view returns (address[] memory) {
+        return drawn[peerIdHash];
     }
 
     function _setReviewers(
@@ -237,13 +294,16 @@ contract StakeLock {
     }
 
     function _review(bytes32 peerIdHash, bytes32 evidenceHash, bool approve, bool second) private {
-        require(second ? isReviewer2[msg.sender] : isReviewer[msg.sender], "not reviewer");
+        require(
+            second ? (isReviewer2[msg.sender] || isDrawn[peerIdHash][msg.sender]) : isReviewer[msg.sender],
+            "not reviewer"
+        );
         Bond storage b = bonds[peerIdHash];
         require(b.state == (second ? ESCALATED : CHALLENGED), "not under review");
         require(b.pendingEvidence == evidenceHash, "evidence mismatch");
         require(block.timestamp < b.reviewUnlock, "review closed");
         require(reviewVote[peerIdHash][msg.sender] == 0, "already reviewed");
-        uint256 threshold = second ? reviewer2Threshold : reviewerThreshold;
+        uint256 threshold = second ? _secondThreshold(peerIdHash) : reviewerThreshold;
         require(approve ? b.reviewApprove < threshold : b.reviewReject < threshold, "decided");
         require(msg.value == reviewerBond, "reviewer bond");
 
@@ -283,7 +343,7 @@ contract StakeLock {
         bytes32 evidence = b.pendingEvidence;
 
         bool firstLevel = st == CHALLENGED;
-        uint256 threshold = firstLevel ? reviewerThreshold : reviewer2Threshold;
+        uint256 threshold = firstLevel ? reviewerThreshold : _secondThreshold(peerIdHash);
         bool upheld = b.reviewApprove >= threshold;
         bool rejected = b.reviewReject >= threshold;
         bool lapsed = block.timestamp >= b.reviewUnlock;
@@ -291,9 +351,10 @@ contract StakeLock {
         if (!upheld && !rejected && !lapsed) revert("review pending");
 
         // A first-level verdict that is not unanimous escalates instead of settling.
-        if (firstLevel && (upheld || rejected) && b.reviewApprove > 0 && b.reviewReject > 0 && reviewers2.length > 0) {
+        if (firstLevel && (upheld || rejected) && b.reviewApprove > 0 && b.reviewReject > 0 && _hasSecondSet()) {
             _refundReviewers(peerIdHash);
             _resetReview(b, peerIdHash);
+            _maybeDraw(peerIdHash, evidence);
             b.state = ESCALATED;
             b.reviewUnlock = uint64(block.timestamp + reviewWindow);
             emit Escalated(peerIdHash, evidence, b.reviewUnlock);
@@ -326,12 +387,13 @@ contract StakeLock {
         require(block.timestamp < b.finalAt, "appeal window closed");
         require(b.pendingEvidence == evidenceHash, "evidence mismatch");
         require(msg.value == appealBond, "appeal bond");
-        require(reviewers2.length > 0, "no second reviewers");
+        require(_hasSecondSet(), "no second reviewers");
 
         b.appealBondHeld = msg.value;
         b.appellant = msg.sender;
         b.appealed = true;
         _resetReview(b, peerIdHash);
+        _maybeDraw(peerIdHash, evidenceHash);
         b.state = ESCALATED;
         b.reviewUnlock = uint64(block.timestamp + reviewWindow);
         emit AppealOpened(peerIdHash, msg.sender, msg.value);
@@ -372,6 +434,12 @@ contract StakeLock {
         }
         for (uint256 i = 0; i < reviewers2.length; i++) {
             total += reviewStake[peerIdHash][reviewers2[i]];
+        }
+        address[] storage set2 = drawn[peerIdHash];
+        for (uint256 i = 0; i < set2.length; i++) {
+            address r = set2[i];
+            if (isReviewer2[r] || isReviewer[r]) continue;
+            total += reviewStake[peerIdHash][r];
         }
     }
 
@@ -429,12 +497,13 @@ contract StakeLock {
         private
         returns (address[] memory to, uint256[] memory owed)
     {
-        uint256 n = reviewers.length + reviewers2.length;
+        uint256 n = reviewers.length + reviewers2.length + drawn[peerIdHash].length;
         to = new address[](n + 1);
         owed = new uint256[](n + 1);
         uint256 k = 0;
         k = _collect(reviewers, peerIdHash, upholdWon, rejectWon, treasury, to, owed, k);
         k = _collect(reviewers2, peerIdHash, upholdWon, rejectWon, treasury, to, owed, k);
+        k = _collect(drawn[peerIdHash], peerIdHash, upholdWon, rejectWon, treasury, to, owed, k);
         assembly {
             mstore(to, k)
             mstore(owed, k)
@@ -496,6 +565,15 @@ contract StakeLock {
             (bool ok, ) = r.call{value: stake}("");
             if (!ok) emit ReviewerPaymentSkipped(peerIdHash, r, stake);
         }
+        address[] storage set2 = drawn[peerIdHash];
+        for (uint256 i = 0; i < set2.length; i++) {
+            address r = set2[i];
+            uint256 stake = reviewStake[peerIdHash][r];
+            if (stake == 0) continue;
+            reviewStake[peerIdHash][r] = 0;
+            (bool ok, ) = r.call{value: stake}("");
+            if (!ok) emit ReviewerPaymentSkipped(peerIdHash, r, stake);
+        }
     }
 
     function _resetReview(Bond storage b, bytes32 peerIdHash) private {
@@ -503,6 +581,8 @@ contract StakeLock {
         b.reviewReject = 0;
         for (uint256 i = 0; i < reviewers.length; i++) reviewVote[peerIdHash][reviewers[i]] = 0;
         for (uint256 i = 0; i < reviewers2.length; i++) reviewVote[peerIdHash][reviewers2[i]] = 0;
+        address[] storage set2 = drawn[peerIdHash];
+        for (uint256 i = 0; i < set2.length; i++) reviewVote[peerIdHash][set2[i]] = 0;
     }
 
     function _resetPending(Bond storage b, bytes32 peerIdHash) private {
@@ -524,6 +604,44 @@ contract StakeLock {
         for (uint256 i = 0; i < proposers.length; i++) approvedBy[peerIdHash][proposers[i]] = false;
         for (uint256 i = 0; i < reviewers.length; i++) reviewVote[peerIdHash][reviewers[i]] = 0;
         for (uint256 i = 0; i < reviewers2.length; i++) reviewVote[peerIdHash][reviewers2[i]] = 0;
+        address[] storage set2 = drawn[peerIdHash];
+        for (uint256 i = 0; i < set2.length; i++) {
+            address r = set2[i];
+            reviewVote[peerIdHash][r] = 0;
+            isDrawn[peerIdHash][r] = false;
+        }
+        delete drawn[peerIdHash];
+    }
+
+    function _hasSecondSet() private view returns (bool) {
+        if (reviewers2.length > 0) return true;
+        return drawSize > 0 && registry.length >= drawSize;
+    }
+
+    function _secondThreshold(bytes32 peerIdHash) private view returns (uint256) {
+        return drawn[peerIdHash].length > 0 ? posthocThreshold : reviewer2Threshold;
+    }
+
+    /// @notice Draw the second set from the live registry after the verdict.
+    /// The seed is the round's own recorded state plus the block's prevrandao
+    /// and timestamp, so no member picks who reviews this dispute.
+    function _maybeDraw(bytes32 peerIdHash, bytes32 evidence) private {
+        if (drawSize == 0 || registry.length < drawSize) return;
+        address[] storage out = drawn[peerIdHash];
+        if (out.length > 0) return;
+        uint256 n = registry.length;
+        uint256[] memory idx = new uint256[](n);
+        for (uint256 i = 0; i < n; i++) idx[i] = i;
+        uint256 seed = uint256(keccak256(abi.encode(peerIdHash, evidence, block.prevrandao, block.timestamp)));
+        for (uint256 i = 0; i < drawSize; i++) {
+            seed = uint256(keccak256(abi.encode(seed, i)));
+            uint256 j = i + (seed % (n - i));
+            (idx[i], idx[j]) = (idx[j], idx[i]);
+            address member = registry[idx[i]];
+            out.push(member);
+            isDrawn[peerIdHash][member] = true;
+        }
+        emit SecondSetDrawn(peerIdHash, out);
     }
 
     function _pay(address to, uint256 amount) private {

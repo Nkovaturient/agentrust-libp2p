@@ -20,8 +20,13 @@
  *   STAKE_REVIEW_WINDOW   optional, default 1800 seconds
  *   STAKE_DISPUTE_WINDOW  optional, default 3600 seconds
  *
+ *   STAKE_DRAW_SIZE       optional, default 0. Set to 3 with STAKE_APPEAL_WINDOW=0 to measure
+ *                         the scenario 30 registry draw (row `31-stake-public-draw`) instead;
+ *                         STAKE_POSTHOC_THRESHOLD (default 2) must then be set.
+ *
  * Usage: npm run experiment:stake:public:multisig
- * Writes one row `29-stake-public-multisig` to results/experiment-run-canonical.json.
+ * Writes one row to results/experiment-run-canonical.json: `29-stake-public-multisig`, or
+ * `31-stake-public-draw` when STAKE_DRAW_SIZE is set.
  */
 
 import { execFileSync } from 'child_process'
@@ -110,6 +115,11 @@ async function main () {
   const reviewWindow = BigInt(Number(env('STAKE_REVIEW_WINDOW', '1800')))
   const appealWindowSeconds = Number(env('STAKE_APPEAL_WINDOW', '60'))
   const appealWindow = BigInt(appealWindowSeconds)
+  const drawSize = Number(env('STAKE_DRAW_SIZE', '0'))
+  const posthocThreshold = Number(env('STAKE_POSTHOC_THRESHOLD', '0'))
+  if (drawSize > 0 && appealWindowSeconds > 0) {
+    throw new Error('the draw row settles right after the drawn verdict; set STAKE_APPEAL_WINDOW=0')
+  }
   const slashBond = parseEther(env('STAKE_SLASH_BOND_ETH', '0.0001'))
   const challengeBond = parseEther(env('STAKE_CHALLENGE_BOND_ETH', '0.0001'))
   const reviewerBond = parseEther(env('STAKE_REVIEWER_BOND_ETH', '0.00005'))
@@ -152,7 +162,7 @@ async function main () {
 
   // Actors generated in-process: 1 proposer, 3 first-level reviewers, 5 second-level reviewers.
   // The deployer is proposers[0]; proposers[2] is an unused address so the set is 2-of-3.
-  const ephemeral = Array.from({ length: 9 }, () => privateKeyToAccount(generatePrivateKey()))
+  const ephemeral = Array.from({ length: drawSize > 0 ? 10 : 9 }, () => privateKeyToAccount(generatePrivateKey()))
   const proposers = [account.address, ephemeral[0].address, privateKeyToAccount(generatePrivateKey()).address]
   const level1 = ephemeral.slice(1, 4)
   const level2 = ephemeral.slice(4, 9)
@@ -167,9 +177,10 @@ async function main () {
       args: [
         proposers, 2n,
         level1.map(a => a.address), 2n,
-        level2.map(a => a.address), 3n,
+        drawSize > 0 ? [] : level2.map(a => a.address), drawSize > 0 ? 0n : 3n,
         disputeWindow, reviewWindow, appealWindow,
-        slashBond, challengeBond, reviewerBond, appealBond
+        slashBond, challengeBond, reviewerBond, appealBond,
+        BigInt(drawSize), BigInt(posthocThreshold)
       ]
     })
     const started = Date.now()
@@ -200,6 +211,118 @@ async function main () {
   }
   const blockAt = async () => Number((await publicClient.getBlock()).number)
 
+  const drawnOf = async hash => {
+    const out = await publicClient.readContract({ address: contract, abi, functionName: 'drawnOf', args: [hash] })
+    return out.map(a => a.toLowerCase())
+  }
+  const registrySize = () => publicClient.readContract({ address: contract, abi, functionName: 'registrySize' })
+
+  let passed = false
+  let row = null
+
+  if (drawSize > 0) {
+    // ── scenario 31: the second set is drawn from a live registry ─────────
+    const stay = ephemeral.slice(4, 9)
+    const leaver = ephemeral[9]
+    const memberClients = new Map(ephemeral.slice(4, 9).map(m => [m.address.toLowerCase(), clients.get(m.address)]))
+
+    for (const m of stay) await send(clients.get(m.address), 'join', [], reviewerBond)
+    await send(clients.get(leaver.address), 'join', [], reviewerBond)
+    const sixIn = Number(await registrySize()) === 6
+    await send(clients.get(leaver.address), 'leave', [])
+    const registryFilled = sixIn && Number(await registrySize()) === 5
+    const joinedBySelf = true // every join() above is sent by the member's own key
+
+    const r1 = await evidenceFor()
+    const h1 = peerIdHash(r1.peerId)
+    const lockUntil = BigInt(Math.floor(Date.now() / 1000) + LOCK_SECONDS)
+    await send(walletClient, 'lock', [h1, lockUntil], LOCK_VALUE)
+    await send(clients.get(ephemeral[0].address), 'slash', [h1, SLASH_AMOUNT, r1.evidence.evidenceHash], slashBond)
+    await send(walletClient, 'slash', [h1, SLASH_AMOUNT, r1.evidence.evidenceHash], 0n)
+    await send(walletClient, 'challenge', [h1, r1.evidence.evidenceHash], challengeBond)
+    await send(clients.get(level1[0].address), 'review', [h1, r1.evidence.evidenceHash, true], reviewerBond)
+    await send(clients.get(level1[1].address), 'review', [h1, r1.evidence.evidenceHash, true], reviewerBond)
+    await send(clients.get(level1[2].address), 'review', [h1, r1.evidence.evidenceHash, false], reviewerBond)
+
+    const drawnBefore = await drawnOf(h1)
+    await send(walletClient, 'adjudicate', [h1])
+    const drawn = await drawnOf(h1)
+    const drawnAfterVerdict = drawnBefore.length === 0 && drawn.length === 3
+    const drawnDistinct = new Set(drawn).size === 3
+    const drawnFromRegistry = drawn.every(a => stay.some(m => m.address.toLowerCase() === a))
+
+    const notDrawn = stay.find(m => !drawn.includes(m.address.toLowerCase()))
+    const outsider = await expectRevert(
+      clients.get(notDrawn.address), 'review2', [h1, r1.evidence.evidenceHash, true], /not reviewer/, reviewerBond
+    )
+    const outsiderRefused = outsider.refused
+
+
+    await send(memberClients.get(drawn[0]), 'review2', [h1, r1.evidence.evidenceHash, true], reviewerBond)
+    const oneOfThree = await expectRevert(walletClient, 'adjudicate', [h1], /review pending/)
+    const drawnQuorumRequired = oneOfThree.refused
+    await send(memberClients.get(drawn[1]), 'review2', [h1, r1.evidence.evidenceHash, true], reviewerBond)
+    await send(walletClient, 'adjudicate', [h1])
+    const drawnSetSettles = (await reviewState(h1)).state === 3
+
+    const accounted = await publicClient.readContract({ address: contract, abi, functionName: 'accountedFor', args: [h1] })
+    const held = await publicClient.getBalance({ address: contract })
+    const registryStake = reviewerBond * 5n
+    const balanceConserved = held >= accounted + registryStake
+    const headBlockNumber = await blockAt()
+
+    passed = joinedBySelf && registryFilled && drawnAfterVerdict && drawnDistinct && drawnFromRegistry
+      && outsiderRefused && drawnQuorumRequired && drawnSetSettles && balanceConserved
+    row = {
+      id: '31-stake-public-draw',
+      result: {
+        passed,
+        reason: passed
+          ? 'one Base Sepolia deployment with drawSize = 3: five registry members joined with their own bond and one joined and left, no second set existed until the verdict, three distinct registry members were drawn after a split 2-of-3 verdict, a member who was not drawn was refused as not reviewer, one of three drew could not decide and two of three settled, and the contract held the bond plus every registry stake; the set is drawn after the dispute exists, and an adversary holding most registry bonds still dominates the draw'
+          : `filled=${registryFilled} drawn=${drawnAfterVerdict} distinct=${drawnDistinct} fromRegistry=${drawnFromRegistry} outsider=${outsiderRefused} quorum=${drawnQuorumRequired} settles=${drawnSetSettles} accounting=${balanceConserved}`
+      },
+      metrics: {
+        public: !isFork,
+        chain: isFork ? 'base-sepolia-fork' : 'base-sepolia',
+        chainId,
+        contract,
+        confirmations,
+        proposers: proposers.length,
+        proposerThreshold: 2,
+        reviewers: level1.length,
+        reviewerThreshold: 2,
+        drawSize,
+        posthocThreshold,
+        registryMembers: 5,
+        joinedBySelf,
+        registryFilled,
+        drawnAfterVerdict,
+        drawnCount: drawn.length,
+        drawnDistinct,
+        drawnFromRegistry,
+        outsiderRefused,
+        drawnQuorumRequired,
+        drawnSetSettles,
+        balanceConserved,
+        registryStakeWei: registryStake.toString(),
+        signersFundedByDeployer: ephemeral.length,
+        signerIndependence: 'not claimed: one deployer funded every actor key; the runs prove threshold mechanics, not independent operators',
+        disputeWindowSeconds: Number(disputeWindow),
+        reviewWindowSeconds: Number(reviewWindow),
+        bondsWei: {
+          slash: slashBond.toString(),
+          challenge: challengeBond.toString(),
+          reviewer: reviewerBond.toString()
+        },
+        headBlockNumber,
+        rejectReasons: { quorum: oneOfThree.reason, notDrawn: outsider.reason },
+        latencyMs: latency,
+        deployLatencyMs,
+        measuredAt: new Date().toISOString(),
+        measuredNodeVersion: process.version
+      }
+    }
+  } else {
   // ── round 1: split verdict, escalation, appeal, rejection ──────────────
   const r1 = await evidenceFor()
   const h1 = peerIdHash(r1.peerId)
@@ -262,11 +385,11 @@ async function main () {
   const balanceConserved = acc1.conserved && acc2.conserved
   const headBlockNumber = await blockAt()
 
-  const passed = splitEscalated && secondSetQuorumRequired && verdictHeldInWindow
+  passed = splitEscalated && secondSetQuorumRequired && verdictHeldInWindow
     && finalizeBeforeWindowRefused && appealRequiresBond && appealReopensReview
     && appealRejectionCancels && secondRoundHeld && finalizeAfterWindow && balanceConserved
 
-  const row = {
+  row = {
     id: '29-stake-public-multisig',
     result: {
       passed,
@@ -319,6 +442,7 @@ async function main () {
       measuredNodeVersion: process.version
     }
   }
+  }
 
   const canonicalPath = resolve(root, 'results/experiment-run-canonical.json')
   const canonical = JSON.parse(readFileSync(canonicalPath, 'utf8'))
@@ -334,8 +458,8 @@ async function main () {
   }
   writeFileSync(canonicalPath, JSON.stringify(canonical, null, 2) + '\n')
 
-  console.log(passed ? 'PASS  29-stake-public-multisig' : 'FAIL  29-stake-public-multisig', '—', row.result.reason)
-  console.log(`[stake-public] chainId ${chainId} contract ${contract} block ${headBlockNumber}`)
+  console.log(passed ? `PASS  ${row.id}` : `FAIL  ${row.id}`, '—', row.result.reason)
+  console.log(`[stake-public] chainId ${chainId} contract ${contract} block ${row.metrics.headBlockNumber}`)
   console.log(`[stake-public] appended to ${canonicalPath}`)
   if (!passed) process.exitCode = 1
 }

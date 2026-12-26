@@ -21,7 +21,7 @@ npm install
 npm run verify
 ```
 
-`npm run verify` runs the unit tests, then one local experiment (`npm test` and `node packages/experiments/runner.js`). Expect 62 tests and local `PASS` lines `01` through `15`, and `17`, `18`, `19`, `21`. It checks that the canonical file has at least 25 scenarios (the current file has 26), including `16-wan-revocation-delay`, `17-revocation-drop`, `18-issuance-cost`, `19-stake-gate`, `20-stake-sample`, `21-slash-evidence`, `23-arbiter-threshold`, `24-challenge-adjudication`, `25-multisig-adjudication`, `26-reviewer-stake`, `27-escalated-review`, and `28-appeal-window`. It does not dial the public host again. The committed canonical file holds 26 rows: 01–21 and 23–26, plus scenario 22 from the public run (01–05 from the original spine run; 06–19 and 21 appended; 20 and 23–26 anvil samples). The gate requires at least 25 rows, so a checkout that never runs the public sample still passes.
+`npm run verify` runs the unit tests, then one local experiment (`npm test` and `node packages/experiments/runner.js`). Expect 62 tests and local `PASS` lines `01` through `15`, and `17`, `18`, `19`, `21`. It checks that the canonical file has at least 30 scenarios and that it includes `16-wan-revocation-delay`, `17-revocation-drop`, `18-issuance-cost`, `19-stake-gate`, `20-stake-sample`, `21-slash-evidence`, `23-arbiter-threshold`, `24-challenge-adjudication`, `25-multisig-adjudication`, `26-reviewer-stake`, `27-escalated-review`, `28-appeal-window`, `29-stake-public-multisig`, and `30-registry-draw`. It does not dial the public host again. The committed canonical file holds 30 rows: 01–21 and 23–28 and 30, plus the two Base Sepolia rows 22 and 29 (01–05 from the original spine run; 06–19 and 21 appended locally; 20 and 23–28 and 30 anvil samples). Rows 22 and 29 come from their own scripts and are already in the committed file, so a checkout that never runs a public sample still passes.
 
 `npm run experiment:wan` is the public-path sample. It reads `AGENTRUST_WAN_DIAL` and refuses a loopback or private address. The issuer is `npm run experiment:wan-issuer` with `ANNOUNCE_ADDR` set to that same public `/ip4/.../tcp/<port>/ws` multiaddr. One passing run is scenario 16. It is not part of `npm run experiment`.
 
@@ -45,7 +45,7 @@ Open the committed evidence, not only the new timestamped file:
 `npm run experiment:stake` re-writes only the `20-stake-sample` row:
 
 ```bash
-npm run experiment:stake      # anvil + forge + cast on PATH; appends 20 and 23–28
+npm run experiment:stake      # anvil + forge + cast on PATH; appends 20, 23–28 and 30
 ```
 
 Contracts need `via_ir = true` (set in `contracts/foundry.toml`).
@@ -72,8 +72,9 @@ npm run experiment:stake:public:multisig
 #           STAKE_APPEAL_BOND_ETH, STAKE_ACTOR_FLOAT_ETH, STAKE_MIN_HEADROOM_ETH
 ```
 
-Row 22 (the 1-of-1 sample) still deploys the same 13-argument contract with an empty second set and
-zero windows, which reproduces the 20–26 behaviour.
+Row 22 (the 1-of-1 sample) still deploys the same contract with an empty second set, zero windows,
+and `drawSize = 0`, which reproduces the 20–26 behaviour. Both public scripts pass `drawSize = 0`
+and `posthocThreshold = 0`.
 
 ### Measured row 29 (Base Sepolia, 2026-12-24)
 

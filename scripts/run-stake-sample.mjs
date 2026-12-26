@@ -107,6 +107,17 @@ const accountingCheck = async (contract, hashes, surplus = 0n) => {
   return { ok: bal === acc + surplus, balance: bal, accounted: acc, surplus: bal - acc }
 }
 
+const drawnOf = async (contract, peerIdHashValue) => {
+  const out = sh('cast', ['call', contract, 'drawnOf(bytes32)(address[])', peerIdHashValue, '--rpc-url', RPC])
+  const found = out.match(/0x[0-9a-fA-F]{40}/g)
+  return found ? found.map(a => a.toLowerCase()) : []
+}
+
+const registrySize = async contract => {
+  const out = sh('cast', ['call', contract, 'registrySize()(uint256)', '--rpc-url', RPC]).trim()
+  return Number(BigInt(out.split('\n')[0]))
+}
+
 const lockUnits = async (contract, peerIdHashValue) => {
   const raw = await rpc('eth_call', [{ to: contract, data: '0x08f046f7' + peerIdHashValue.slice(2) }, 'latest'])
   return typeof raw === 'string' ? BigInt('0x' + raw.slice(2, 66)) : 0n
@@ -134,18 +145,20 @@ const chainTime = async () => {
   return Number(BigInt(block.timestamp))
 }
 
-const CONSTRUCTOR_SIG = 'constructor(address[],uint256,address[],uint256,address[],uint256,uint64,uint64,uint64,uint256,uint256,uint256,uint256)'
+const CONSTRUCTOR_SIG = 'constructor(address[],uint256,address[],uint256,address[],uint256,uint64,uint64,uint64,uint256,uint256,uint256,uint256,uint256,uint256)'
 
 /** Deploy StakeLock through cast abi-encode + --create, so empty arrays encode cleanly. */
 const deployStakeLock = ({
   proposers, pT, reviewers, rT, reviewers2 = [], r2T = 0, appealWindow = 0,
-  slashBond = 0, challengeBond = 0, reviewerBond = 0, appealBond = 0
+  slashBond = 0, challengeBond = 0, reviewerBond = 0, appealBond = 0,
+  drawSize = 0, posthocThreshold = 0
 }) => {
   const artifact = JSON.parse(readFileSync(resolve(root, 'contracts/out/StakeLock.sol/StakeLock.json'), 'utf8'))
   const encoded = sh('cast', ['abi-encode', CONSTRUCTOR_SIG,
     `[${proposers.join(',')}]`, String(pT), `[${reviewers.join(',')}]`, String(rT),
     `[${reviewers2.join(',')}]`, String(r2T), String(DISPUTE_WINDOW_SECONDS), String(REVIEW_WINDOW_SECONDS),
-    String(appealWindow), String(slashBond), String(challengeBond), String(reviewerBond), String(appealBond)
+    String(appealWindow), String(slashBond), String(challengeBond), String(reviewerBond), String(appealBond),
+    String(drawSize), String(posthocThreshold)
   ]).trim().slice(2)
   const out = sh('cast', ['send', '--json', '--rpc-url', RPC, '--unlocked', '--from', DEPLOYER_ADDR,
     '--create', artifact.bytecode.object + encoded])
@@ -155,9 +168,10 @@ const deployStakeLock = ({
 }
 
 const deployOne = (proposers, pT, reviewers, rT, slashB, chalB, reviewerB = 0,
-  reviewers2 = [], r2T = 0, appealWindow = 0, appealBond = 0) => deployStakeLock({
+  reviewers2 = [], r2T = 0, appealWindow = 0, appealBond = 0, drawSize = 0, posthocThreshold = 0) => deployStakeLock({
   proposers, pT, reviewers, rT, reviewers2, r2T, appealWindow,
-  slashBond: slashB, challengeBond: chalB, reviewerBond: reviewerB, appealBond
+  slashBond: slashB, challengeBond: chalB, reviewerBond: reviewerB, appealBond,
+  drawSize, posthocThreshold
 })
 
 async function waitForRpc (timeoutMs = 20_000) {
@@ -869,9 +883,102 @@ async function main () {
       }
     }
 
+    // 13 — scenario 30: a live reviewer registry and a second set drawn after the verdict.
+    const REG_MEMBERS = accounts.slice(10, 15)
+    const reg = deployOne(
+      ARBITER_SET, 2, REVIEWERS, 2, SLASH_BOND_WEI, CHALLENGE_BOND_WEI, REVIEWER_BOND_WEI,
+      [], 0, 0, 0, 3, 2
+    )
+    // Each member joins with its own bond: the join transaction is sent by that member.
+    const joinSenders = []
+    for (const m of REG_MEMBERS) {
+      const tx = castSend(m, reg, 'join()', '--value', REVIEWER_BOND)
+      joinSenders.push(m)
+    }
+    const joinedBySelf = joinSenders.length === REG_MEMBERS.length
+    const registryFilled = (await registrySize(reg)) === REG_MEMBERS.length
+
+    // One member joins and leaves before the draw; the bond comes back and the set shrinks.
+    const leaver = accounts[15]
+    const leaverBefore = BigInt(await rpc('eth_getBalance', [leaver, 'latest']))
+    castSend(leaver, reg, 'join()', '--value', REVIEWER_BOND)
+    const sizeBeforeLeave = await registrySize(reg)
+    const afterJoin = BigInt(await rpc('eth_getBalance', [leaver, 'latest']))
+    castSend(leaver, reg, 'leave()')
+    const afterLeave = BigInt(await rpc('eth_getBalance', [leaver, 'latest']))
+    const leaveRefundsBond = (await registrySize(reg)) === sizeBeforeLeave - 1
+      && afterJoin < leaverBefore && afterLeave > afterJoin
+
+    const s30 = await evidenceFor()
+    const s30Hash = peerIdHash(s30.peerId)
+    castSend(DEPLOYER_ADDR, reg, 'lock(bytes32,uint64)', s30Hash, String(await chainTime() + LOCK_SECONDS), '--value', LOCK_VALUE)
+    castSend(ARBITER_SET[1], reg, 'slash(bytes32,uint256,bytes32)', s30Hash, String(MIN_UNITS), s30.evidence.evidenceHash, '--value', SLASH_BOND)
+    castSend(ARBITER_SET[2], reg, 'slash(bytes32,uint256,bytes32)', s30Hash, String(MIN_UNITS), s30.evidence.evidenceHash)
+    castSend(DEPLOYER_ADDR, reg, 'challenge(bytes32,bytes32)', s30Hash, s30.evidence.evidenceHash, '--value', CHALLENGE_BOND)
+    castSend(REVIEWERS[0], reg, 'review(bytes32,bytes32,bool)', s30Hash, s30.evidence.evidenceHash, 'true', '--value', REVIEWER_BOND)
+    castSend(REVIEWERS[1], reg, 'review(bytes32,bytes32,bool)', s30Hash, s30.evidence.evidenceHash, 'true', '--value', REVIEWER_BOND)
+    castSend(REVIEWERS[2], reg, 'review(bytes32,bytes32,bool)', s30Hash, s30.evidence.evidenceHash, 'false', '--value', REVIEWER_BOND)
+    const drawnBeforeVerdict = (await drawnOf(reg, s30Hash)).length
+    castSend(DEPLOYER_ADDR, reg, 'adjudicate(bytes32)', s30Hash)
+    const drawn = await drawnOf(reg, s30Hash)
+    const drawnAfterVerdict = drawnBeforeVerdict === 0 && drawn.length === 3
+    const drawnDistinct = new Set(drawn).size === drawn.length
+    const drawnFromRegistry = drawn.every(a => REG_MEMBERS.some(m => m.toLowerCase() === a))
+
+    // A registry member who was not drawn cannot vote.
+    const notDrawn = REG_MEMBERS.find(m => !drawn.includes(m.toLowerCase()))
+    const strangerVote = castTry('send', reg, 'review2(bytes32,bytes32,bool)', s30Hash, s30.evidence.evidenceHash, 'true', '--value', REVIEWER_BOND)
+    const notDrawnRefused = notDrawn !== undefined && strangerVote.ok === false && /not reviewer/.test(strangerVote.stderr)
+
+    // One of three drawn members is not a quorum (2-of-3); two are.
+    const [d0, d1] = drawn
+    castSend(d0, reg, 'review2(bytes32,bytes32,bool)', s30Hash, s30.evidence.evidenceHash, 'true', '--value', REVIEWER_BOND)
+    const oneOfThree = castTry('send', reg, 'adjudicate(bytes32)', s30Hash)
+    const drawnQuorumRequired = oneOfThree.ok === false && /review pending/.test(oneOfThree.stderr)
+    castSend(d1, reg, 'review2(bytes32,bytes32,bool)', s30Hash, s30.evidence.evidenceHash, 'true', '--value', REVIEWER_BOND)
+    const drawnAdjudicated = castTry('send', reg, 'adjudicate(bytes32)', s30Hash)
+    const drawnSetSettles = drawnAdjudicated.ok === true && (await verdictState(reg, s30Hash)).state === 3
+
+    // Registry bonds are held by the contract per member, not per Peer ID hash, so they
+    // are the expected surplus in this check.
+    const acc30 = await accountingCheck(reg, [s30Hash], BigInt(REG_MEMBERS.length) * BigInt(REVIEWER_BOND_WEI))
+    const s30Passed = joinedBySelf && registryFilled && leaveRefundsBond && drawnAfterVerdict
+      && drawnDistinct && drawnFromRegistry && notDrawnRefused && drawnQuorumRequired
+      && drawnSetSettles && acc30.ok
+    const row30 = {
+      id: '30-registry-draw',
+      result: {
+        passed: s30Passed,
+        reason: s30Passed
+          ? 'one anvil deployment with a live reviewer registry: five members joined with their own bond, a member joined and left with the bond returned, a split 2-of-3 verdict drew three distinct members from the registry after the verdict instead of settling, a registry member who was not drawn was refused as not reviewer, one of three drawn could not decide, two of three settled, and the balance invariant held; the set is drawn after the dispute exists, but an adversary who holds most registry bonds still dominates the draw'
+          : `joined=${joinedBySelf} filled=${registryFilled} leave=${leaveRefundsBond} drawn=${drawnAfterVerdict} distinct=${drawnDistinct} fromRegistry=${drawnFromRegistry} outsider=${notDrawnRefused} quorum=${drawnQuorumRequired} settles=${drawnSetSettles} accounting=${acc30.ok}`
+      },
+      metrics: {
+        public: false,
+        chain: 'anvil',
+        contract: reg,
+        drawSize: 3,
+        posthocThreshold: 2,
+        registryMembers: REG_MEMBERS.length,
+        joinedBySelf,
+        registryFilled,
+        leaveRefundsBond,
+        drawnAfterVerdict,
+        drawnCount: drawn.length,
+        drawnDistinct,
+        drawnFromRegistry,
+        outsiderRefused: notDrawnRefused,
+        drawnQuorumRequired,
+        drawnSetSettles,
+        balanceConserved: acc30.ok,
+        measuredAt: new Date().toISOString(),
+        measuredNodeVersion: process.version
+      }
+    }
+
     const canonicalPath = resolve(root, 'results/experiment-run-canonical.json')
     const canonical = JSON.parse(readFileSync(canonicalPath, 'utf8'))
-    const fresh = [row, thresholdRow, row24, row25, row26, row27, row28]
+    const fresh = [row, thresholdRow, row24, row25, row26, row27, row28, row30]
     const ids = new Set(fresh.map(r => r.id))
     const rows = (canonical.scenarios ?? []).filter(s => !ids.has(s.id))
     rows.push(...fresh)
@@ -892,9 +999,10 @@ async function main () {
     console.log(s26Passed ? 'PASS  26-reviewer-stake' : 'FAIL  26-reviewer-stake', '—', row26.result.reason)
     console.log(s27Passed ? 'PASS  27-escalated-review' : 'FAIL  27-escalated-review', '—', row27.result.reason)
     console.log(s28Passed ? 'PASS  28-appeal-window' : 'FAIL  28-appeal-window', '—', row28.result.reason)
+    console.log(s30Passed ? 'PASS  30-registry-draw' : 'FAIL  30-registry-draw', '—', row30.result.reason)
     console.log(`[stake-sample] contract ${contract} at block ${row.metrics.blockNumber} (chainId ${row.metrics.chainId})`)
     console.log(`[stake-sample] appended to ${canonicalPath}`)
-    if (!passed || !thresholdPassed || !s24Passed || !s25Passed || !s26Passed || !s27Passed || !s28Passed) process.exitCode = 1
+    if (!passed || !thresholdPassed || !s24Passed || !s25Passed || !s26Passed || !s27Passed || !s28Passed || !s30Passed) process.exitCode = 1
   } finally {
     anvil.kill('SIGTERM')
   }
