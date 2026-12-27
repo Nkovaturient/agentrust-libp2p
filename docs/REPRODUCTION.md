@@ -75,6 +75,16 @@ npm run experiment:stake:public:multisig
 Row 22 (the 1-of-1 sample) still deploys the same contract with an empty second set, zero windows,
 and `drawSize = 0`, which reproduces the 20–26 behaviour.
 
+### Live referee round (browser panel)
+
+`npm run experiment:referee:open` deploys a registry contract (`drawSize = 3`, `posthocThreshold = 2`,
+7-day review window), writes `docs/referee.json`, waits until at least three people join from the
+page, then locks, slashes, challenges, splits the first-level review and calls `adjudicate` so the
+second set is drawn from whoever joined. It then rewrites `docs/referee.json` with the dispute hash
+and the drawn list. The page (`docs/index.html`, section **Referee**) is static: it reads the
+contract over `https://sepolia.base.org` and the visitor's wallet signs `join()`, `review2()` and
+`adjudicate()`. No key or transaction is ever handled by a server.
+
 ### Measured row 31 (Base Sepolia, 2026-12-26)
 
 The scenario 30 registry draw on a public chain. Same key and RPC as row 29; the draw row deploys

@@ -126,6 +126,7 @@
   <ul class="nav-links">
     <li><a href="#architecture">Architecture</a></li>
     <li><a href="#experiments">Experiments</a></li>
+    <li><a href="#referee">Referee</a></li>
     <li><a href="#docker">Docker</a></li>
     <li><a href="#results">Benchmarks</a></li>
     <li><a href="#paper">Paper</a></li>
@@ -569,6 +570,98 @@
 
 <hr class="divider">
 
+<!-- REFEREE PANEL -->
+<style>
+  .ref-wrap{background:var(--card);border:1px solid var(--border);border-radius:14px;padding:20px 22px;margin-bottom:16px}
+  .ref-head{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:14px}
+  .ref-head h3{font-size:14px;font-weight:600}
+  .ref-chip{font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.05em;padding:3px 9px;border-radius:5px;background:rgba(29,158,117,.15);color:var(--teal-light)}
+  .ref-chip.off{background:rgba(239,159,39,.12);color:var(--amber)}
+  .ref-steps{display:grid;gap:10px}
+  .ref-step{background:var(--bg2);border:1px solid var(--border);border-radius:10px;padding:14px 16px;display:flex;gap:14px;align-items:flex-start}
+  .ref-num{width:22px;height:22px;border-radius:50%;background:rgba(29,158,117,.15);color:var(--teal-light);font-size:11px;font-weight:700;display:flex;align-items:center;justify-content:center;flex:none;margin-top:2px}
+  .ref-body{flex:1;min-width:0}
+  .ref-title{font-size:13px;font-weight:600;margin-bottom:4px}
+  .ref-line{font-size:12px;color:var(--text-muted);line-height:1.7}
+  .ref-mono{font-family:var(--mono);font-size:11.5px;color:var(--teal-light);word-break:break-all}
+  .ref-btn{background:var(--teal);color:#fff;border:none;font-size:12px;font-weight:600;padding:6px 14px;border-radius:6px;cursor:pointer;margin-top:10px;margin-right:8px}
+  .ref-btn:hover:not(:disabled){background:var(--teal-light);color:#0a1a13}
+  .ref-btn:disabled{background:var(--bg3);color:var(--text-dim);cursor:not-allowed}
+  .ref-btn.alt{background:transparent;border:1px solid var(--border);color:var(--text-muted)}
+  .ref-state{font-size:11px;color:var(--amber);font-family:var(--mono);margin-top:8px;white-space:pre-wrap}
+  .ref-log{font-family:var(--mono);font-size:11px;color:var(--text-dim);background:var(--bg);border:1px solid var(--border);border-radius:8px;padding:10px 12px;max-height:160px;overflow:auto;white-space:pre-wrap;margin-top:12px}
+  @media(max-width:640px){.ref-step{flex-direction:column}}
+</style>
+
+<section id="referee" class="fade-in">
+  <div class="section-tag">Live · Base Sepolia</div>
+  <div class="sep"></div>
+  <h2>Be a <span class="hl">referee</span> — from your own wallet</h2>
+  <p class="lead">Your own key, your own testnet ETH. No server, no key ever typed here. Each button is the same call <code>scripts/referee.mjs</code> makes, and the contract's own revert reason is shown verbatim.</p>
+
+  <div class="ref-wrap">
+    <div class="ref-head">
+      <h3>Referee workflow — five steps, all on-chain</h3>
+      <span class="ref-chip off" id="ref-chip">loading</span>
+    </div>
+
+    <div class="ref-steps">
+      <div class="ref-step">
+        <div class="ref-num">1</div>
+        <div class="ref-body">
+          <div class="ref-title">The round</div>
+          <div class="ref-line" id="ref-round">reading <code>referee.json</code>…</div>
+        </div>
+      </div>
+
+      <div class="ref-step">
+        <div class="ref-num">2</div>
+        <div class="ref-body">
+          <div class="ref-title">Connect your own wallet</div>
+          <div class="ref-line" id="ref-me">Not connected. The wallet signs; this page only builds the calldata.</div>
+          <button class="ref-btn" id="ref-connect">Connect wallet</button>
+        </div>
+      </div>
+
+      <div class="ref-step">
+        <div class="ref-num">3</div>
+        <div class="ref-body">
+          <div class="ref-title">Join the reviewer registry</div>
+          <div class="ref-line" id="ref-join-line">Sends <span class="ref-mono">join()</span> with the exact bond the contract asks for, paid from your wallet.</div>
+          <button class="ref-btn" id="ref-join" disabled>Join registry</button>
+          <button class="ref-btn alt" id="ref-leave" disabled>Leave</button>
+        </div>
+      </div>
+
+      <div class="ref-step">
+        <div class="ref-num">4</div>
+        <div class="ref-body">
+          <div class="ref-title">Vote, if you were drawn</div>
+          <div class="ref-line" id="ref-vote-line">No open dispute on this contract.</div>
+          <button class="ref-btn" id="ref-uphold" disabled>Uphold</button>
+          <button class="ref-btn alt" id="ref-reject" disabled>Reject</button>
+        </div>
+      </div>
+
+      <div class="ref-step">
+        <div class="ref-num">5</div>
+        <div class="ref-body">
+          <div class="ref-title">Settle</div>
+          <div class="ref-line" id="ref-settle-line">Permissionless: once two of the three drawn members have voted, anyone can call <span class="ref-mono">adjudicate()</span>.</div>
+          <button class="ref-btn" id="ref-settle" disabled>Settle round</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="ref-state" id="ref-state"></div>
+    <div class="ref-log" id="ref-log">— call log —</div>
+  </div>
+
+  <p class="ref-line" style="font-size:12px;color:var(--text-dim)">Honest ceiling: distinct wallets, not distinct humans. The bond is real and it is yours; the page cannot check who is behind the wallet. Contract source: <span class="ref-mono">contracts/src/StakeLock.sol</span>.</p>
+</section>
+
+<hr class="divider">
+
 <!-- FOUNDER -->
 <section id="founder" class="fade-in">
   <div class="section-tag">Founder</div>
@@ -606,6 +699,193 @@
     }
   }), {threshold:.3});
   document.querySelectorAll('.bench-card').forEach(el => bobs.observe(el));
+</script>
+<script>
+(() => {
+  const RPC = 'https://sepolia.base.org';
+  const CHAIN_ID = 84532;
+  const SEL = {
+    join: 'b688a363', leave: 'd66d9e19', review2: '69a4d857', adjudicate: '1487ea7e',
+    registrySize: '9f88ce02', registryStake: '099e8354', reviewerBond: '1cb10ba8',
+    drawSize: 'e488aba4', posthocThreshold: '48948a27', drawnOf: '5223491c', verdictOf: '7b96882b'
+  };
+  const STATES = ['IDLE', 'PENDING', 'CHALLENGED', 'SETTLED', 'ESCALATED', 'APPEALABLE'];
+
+  const $ = id => document.getElementById(id);
+  const pad = h => String(h).replace(/^0x/, '').padStart(64, '0');
+  const hex = n => '0x' + BigInt(n).toString(16);
+  const eth = wei => (Number(wei) / 1e18).toString() + ' ETH';
+  const short = a => a ? a.slice(0, 6) + '…' + a.slice(-4) : '—';
+  const word = (h, i) => h.slice(2 + i * 64, 2 + (i + 1) * 64);
+  const u = (h, i) => BigInt('0x' + word(h, i));
+
+  let cfg = {}, account = '', bond = 0n, info = {};
+
+  const log = s => {
+    const el = $('ref-log');
+    el.textContent = (el.textContent === '— call log —' ? '' : el.textContent + '\n') + s;
+    el.scrollTop = el.scrollHeight;
+  };
+  const say = s => { $('ref-state').textContent = s; };
+
+  async function rpc(method, params) {
+    if (account && window.ethereum) {
+      try { return await window.ethereum.request({ method, params }); }
+      catch (e) { if (e?.data) throw e; /* otherwise fall through to the public RPC */ }
+    }
+    let res;
+    try {
+      res = await fetch(RPC, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ jsonrpc: '2.0', id: 1, method, params }) });
+    } catch (e) {
+      throw new Error('public RPC refused this origin (CORS); open the page on GitHub Pages or connect a wallet');
+    }
+    const j = await res.json();
+    if (j.error) { const e = new Error(j.error.message || 'rpc error'); e.data = j.error.data; throw e; }
+    return j.result;
+  }
+  function reason(err) {
+    const d = typeof err?.data === 'string' ? err.data : err?.data?.data;
+    if (typeof d === 'string' && d.startsWith('0x08c379a0')) {
+      try {
+        const body = d.slice(10);
+        const len = parseInt(body.slice(64, 128), 16);
+        const h = body.slice(128, 128 + len * 2);
+        let out = '';
+        for (let i = 0; i < h.length; i += 2) out += String.fromCharCode(parseInt(h.substr(i, 2), 16));
+        return out;
+      } catch (e) { /* fall through */ }
+    }
+    return err?.shortMessage || err?.message || 'unknown';
+  }
+  async function call(sel, arg) {
+    return rpc('eth_call', [{ to: cfg.contract, data: '0x' + sel + (arg ? pad(arg) : '') }, 'latest']);
+  }
+  const addrs = h => { const n = Number(u(h, 1)); const out = []; for (let i = 0; i < n; i++) out.push(('0x' + word(h, 2 + i).slice(24)).toLowerCase()); return out; };
+
+  function render() {
+    const live = cfg.phase === 'waiting_for_registry' || cfg.phase === 'vote_open';
+    $('ref-chip').textContent = cfg.phase || 'no round';
+    $('ref-chip').className = 'ref-chip' + (live ? '' : ' off');
+    $('ref-round').innerHTML = 'Contract <a class="ref-mono" target="_blank" href="https://sepolia.basescan.org/address/' + cfg.contract + '">' + short(cfg.contract) + '</a>'
+      + (info.size !== undefined ? ' · registrySize <span class="ref-mono">' + info.size + '</span> · bond <span class="ref-mono">' + eth(bond) + '</span> · drawSize <span class="ref-mono">' + info.draw + '</span> · threshold <span class="ref-mono">' + info.post + '</span>' : '')
+      + (cfg.note ? '<br>' + cfg.note : '');
+
+    $('ref-me').innerHTML = account
+      ? 'You: <span class="ref-mono">' + account + '</span> · balance <span class="ref-mono">' + eth(info.balance || 0) + '</span> · your bond <span class="ref-mono">' + eth(info.stake || 0) + '</span>'
+      : 'Not connected. The wallet signs; this page only builds the calldata.';
+
+    const joined = info.stake !== undefined && info.stake > 0n;
+    $('ref-join').disabled = !account || !live || joined;
+    $('ref-leave').disabled = !account || joined === false;
+
+    let voteLine = 'No open dispute on this contract.';
+    if (cfg.peerIdHash) {
+      const v = info.verdict;
+      voteLine = 'Dispute <span class="ref-mono">' + short(cfg.peerIdHash) + '</span> · evidence <span class="ref-mono">' + short(cfg.evidenceHash) + '</span>'
+        + (v ? ' · state <span class="ref-mono">' + (STATES[v.state] || v.state) + '</span> · approve <span class="ref-mono">' + v.approve + '</span> reject <span class="ref-mono">' + v.reject + '</span>' : '')
+        + (info.drawn ? '<br>Drawn: <span class="ref-mono">' + (info.drawn.length ? info.drawn.map(short).join(', ') : 'none') + '</span>' : '')
+        + (account && info.drawn ? (info.drawn.includes(account.toLowerCase()) ? ' · you are drawn' : ' · you are not drawn') : '');
+    }
+    $('ref-vote-line').innerHTML = voteLine;
+
+    const isDrawn = account && info.drawn && info.drawn.includes(account.toLowerCase());
+    const voting = cfg.phase === 'vote_open' && cfg.peerIdHash;
+    $('ref-uphold').disabled = !isDrawn || !voting;
+    $('ref-reject').disabled = !isDrawn || !voting;
+    $('ref-settle').disabled = !account || !voting;
+  }
+
+  async function readChain() {
+    if (!cfg.contract) return;
+    try {
+      const size = Number(u(await call(SEL.registrySize), 0));
+      bond = u(await call(SEL.reviewerBond), 0);
+      info.size = size;
+      info.draw = Number(u(await call(SEL.drawSize), 0));
+      info.post = Number(u(await call(SEL.posthocThreshold), 0));
+      if (account) {
+        info.stake = u(await call(SEL.registryStake, account), 0);
+        info.balance = BigInt(await rpc('eth_getBalance', [account, 'latest']));
+        info.drawn = cfg.peerIdHash ? addrs(await call(SEL.drawnOf, cfg.peerIdHash)) : [];
+        if (cfg.peerIdHash) {
+          const v = await call(SEL.verdictOf, cfg.peerIdHash);
+          info.verdict = { state: Number(u(v, 0)), approvals: Number(u(v, 1)), approve: Number(u(v, 2)), reject: Number(u(v, 3)) };
+        }
+      }
+    } catch (e) {
+      say('read: ' + reason(e));
+    }
+    render();
+  }
+
+  async function preflight(data, value) {
+    try { await rpc('eth_call', [{ from: account, to: cfg.contract, data, value: hex(value) }, 'latest']); return ''; }
+    catch (e) { return reason(e); }
+  }
+  async function mine(tx) {
+    for (let i = 0; i < 150; i++) {
+      const r = await rpc('eth_getTransactionReceipt', [tx]);
+      if (r) { if (r.status !== '0x1') throw new Error('transaction reverted'); return r; }
+      await new Promise(res => setTimeout(res, 2000));
+    }
+    throw new Error('no receipt yet — check the explorer');
+  }
+  async function send(label, data, value) {
+    if (!account) { say('connect a wallet first'); return; }
+    const bad = await preflight(data, value);
+    if (bad) { say(label + ' refused by the contract: ' + bad); log('✗ ' + label + ' → ' + bad); return; }
+    try {
+      const tx = await window.ethereum.request({ method: 'eth_sendTransaction', params: [{ from: account, to: cfg.contract, data, value: hex(value) }] });
+      log('→ ' + label + ' ' + tx);
+      say(label + ' sent: ' + tx);
+      await mine(tx);
+      log('✓ ' + label + ' mined');
+      await readChain();
+    } catch (e) { say(label + ': ' + (e.message || e)); log('✗ ' + label + ' wallet → ' + (e.message || e)); }
+  }
+
+  async function ensureChain() {
+    const id = '0x' + CHAIN_ID.toString(16);
+    try { await window.ethereum.request({ method: 'wallet_switchEthereumChain', params: [{ chainId: id }] }); }
+    catch (e) {
+      if (e.code === 4902 || /unrecognized/i.test(e.message || '')) {
+        await window.ethereum.request({ method: 'wallet_addEthereumChain', params: [{ chainId: id, chainName: 'Base Sepolia', nativeCurrency: { name: 'Ether', symbol: 'ETH', decimals: 18 }, rpcUrls: [RPC], blockExplorerUrls: ['https://sepolia.basescan.org'] }] });
+      } else throw e;
+    }
+  }
+
+  $('ref-connect').onclick = async () => {
+    if (!window.ethereum) { say('No browser wallet found. Use a wallet on Base Sepolia, or run scripts/referee.mjs.'); return; }
+    try {
+      const [addr] = await window.ethereum.request({ method: 'eth_requestAccounts' });
+      await ensureChain();
+      account = addr;
+      log('connected ' + addr);
+      await readChain();
+    } catch (e) { say('wallet: ' + (e.message || e)); }
+  };
+  $('ref-join').onclick = () => send('join()', '0x' + SEL.join, bond);
+  $('ref-leave').onclick = () => send('leave()', '0x' + SEL.leave, 0n);
+  const vote = up => send(up ? 'review2(uphold)' : 'review2(reject)',
+    '0x' + SEL.review2 + pad(cfg.peerIdHash) + pad(cfg.evidenceHash) + pad(up ? '1' : '0'), bond);
+  $('ref-uphold').onclick = () => vote(true);
+  $('ref-reject').onclick = () => vote(false);
+  $('ref-settle').onclick = () => send('adjudicate()', '0x' + SEL.adjudicate + pad(cfg.peerIdHash), 0n);
+
+  (async () => {
+    try {
+      const res = await fetch('referee.json', { cache: 'no-store' });
+      if (res.ok) cfg = await res.json();
+    } catch (e) { /* no pinned round */ }
+    if (!cfg.contract) {
+      $('ref-round').textContent = 'No round pinned. Run npm run experiment:referee:open to open one.';
+      $('ref-chip').textContent = 'no round';
+      return;
+    }
+    log('pinned ' + cfg.contract + ' · phase ' + (cfg.phase || 'unknown'));
+    await readChain();
+  })().catch(e => say('load: ' + (e.message || e)));
+})();
 </script>
 </body>
 </html>

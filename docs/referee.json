@@ -1,0 +1,8 @@
+{
+  "chainId": 84532,
+  "contract": "0x68ef20343c834bb9dd575339deb300ef6fa0f3d5",
+  "phase": "settled",
+  "note": "Last measured round (row 31, 2026-12-26): registry draw settled. Run `npm run experiment:referee:open` to open the next live round; it rewrites this file.",
+  "drawSize": 3,
+  "posthocThreshold": 2
+}

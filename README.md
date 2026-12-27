@@ -203,9 +203,10 @@ npm run experiment:bench    # 5 local runs; results/bench-summary.json
 npm run experiment:stake    # anvil + forge + cast; rows 20, 23–28, 30 and 32
 npm run experiment:stake:public  # Base Sepolia sample (22); needs a funded STAKE_DEPLOYER_PK
 npm run experiment:stake:public:multisig  # Base Sepolia 27/28 ABI (29); STAKE_DRAW_SIZE=3 gives the draw (31)
+npm run experiment:referee:open  # deploy a registry round, wait for 3 joiners, open the vote; writes docs/referee.json
 ```
 
-A referee runs its own key: `node scripts/referee.mjs join|status|vote|draw|leave` with `REFEREE_PRIVATE_KEY`, `STAKE_CONTRACT` and `STAKE_RPC` in its own environment. `STAKE_REFEREE_PKS` on the public draw row takes six externally supplied referee keys the script does not generate or fund.
+A referee runs its own key: `node scripts/referee.mjs join|status|vote|draw|leave` with `REFEREE_PRIVATE_KEY`, `STAKE_CONTRACT` and `STAKE_RPC` in its own environment, or uses the browser panel on the GitHub Pages site (section **Referee**): connect a wallet on Base Sepolia, join with its own bond, vote if drawn, settle. The page reads `docs/referee.json` and never sees a key. `STAKE_REFEREE_PKS` on the public draw row takes six externally supplied referee keys the script does not generate or fund.
 
 The GitHub clone directory is `agentrust-libp2p`. The npm package name in this tree is `agentrustweave-libp2p`.
 

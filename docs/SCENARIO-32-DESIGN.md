@@ -43,6 +43,20 @@ thresholds between keys, not independence between people; the runs proved mechan
 | two of three settled | `refSetSettles: true` |
 | `balance == Σ accountedFor + Σ registryStake` | `balanceConserved: true` |
 
+## Browser panel and live round
+
+`docs/index.html` (section **Referee**, on the GitHub Pages site) is the same path with a wallet:
+read `docs/referee.json` → `registrySize`, `reviewerBond`, `drawSize`, `posthocThreshold`, your bond,
+`drawnOf`, `verdictOf`; then the visitor's own wallet sends `join()`, `review2(hash, evidence, bool)`
+and `adjudicate(hash)`. Each button preflights with `eth_call` so the contract's own revert reason is
+shown before a wallet prompt (`not reviewer`, `review pending`, `already joined`). No key is entered
+on the page and there is no server.
+
+`npm run experiment:referee:open` is the maintainer side: deploy, write `referee.json`, wait for
+three joiners, open the dispute and draw from the joined registry. `sepolia.base.org` sets
+`access-control-allow-origin` for the GitHub Pages origin only, so reading from the page works on
+GitHub Pages and falls back to the wallet's own RPC when one is connected.
+
 ## Honest reading
 
 - Every referee account still lives on one anvil node driven by one script. This is **funding
