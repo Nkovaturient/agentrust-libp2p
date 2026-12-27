@@ -590,9 +590,14 @@
   .ref-btn:hover:not(:disabled){background:var(--teal-light);color:#0a1a13}
   .ref-btn:disabled{background:var(--bg3);color:var(--text-dim);cursor:not-allowed}
   .ref-btn.alt{background:transparent;border:1px solid var(--border);color:var(--text-muted)}
-  .ref-state{font-size:11px;color:var(--amber);font-family:var(--mono);margin-top:8px;white-space:pre-wrap}
-  .ref-log{font-family:var(--mono);font-size:11px;color:var(--text-dim);background:var(--bg);border:1px solid var(--border);border-radius:8px;padding:10px 12px;max-height:160px;overflow:auto;white-space:pre-wrap;margin-top:12px}
+  .ref-state{font-size:12px;color:var(--amber);background:rgba(239,159,39,.08);border:1px solid rgba(239,159,39,.3);border-radius:8px;padding:8px 10px;margin:0 0 12px;white-space:pre-wrap;display:none}
+  .ref-state.on{display:block}
+  .ref-grid{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:16px;align-items:start}
+  .ref-logwrap{background:var(--bg2);border:1px solid var(--border);border-radius:10px;padding:12px 14px;min-width:0}
+  .ref-logtitle{font-size:10px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--teal);margin-bottom:8px;display:flex;justify-content:space-between;align-items:center}
+  .ref-log{font-family:var(--mono);font-size:11px;line-height:1.7;color:var(--text-muted);background:transparent;border:none;padding:0;max-height:430px;min-height:220px;overflow:auto;white-space:pre-wrap;word-break:break-word}
   .ref-only{display:inline-block;font-size:12px;font-weight:600;color:var(--amber);background:rgba(239,159,39,.1);border:1px solid rgba(239,159,39,.3);border-radius:6px;padding:4px 10px;margin-bottom:14px}
+  @media(max-width:860px){.ref-grid{grid-template-columns:1fr}.ref-log{max-height:220px;min-height:120px}}
   @media(max-width:640px){.ref-step{flex-direction:column}}
 </style>
 
@@ -608,7 +613,9 @@
       <h3>Referee workflow — five steps, all on-chain</h3>
       <span class="ref-chip off" id="ref-chip">loading</span>
     </div>
+    <div class="ref-state" id="ref-state"></div>
 
+    <div class="ref-grid">
     <div class="ref-steps">
       <div class="ref-step">
         <div class="ref-num">1</div>
@@ -623,6 +630,7 @@
         <div class="ref-body">
           <div class="ref-title">Connect your wallet</div>
           <div class="ref-line" id="ref-me">Your key stays in the wallet; this page only builds the call.</div>
+          <div class="ref-line" id="ref-hint" style="color:var(--amber);display:none"></div>
           <button class="ref-btn" id="ref-connect">Connect wallet</button>
         </div>
       </div>
@@ -657,8 +665,11 @@
       </div>
     </div>
 
-    <div class="ref-state" id="ref-state"></div>
-    <div class="ref-log" id="ref-log">— call log —</div>
+    <div class="ref-logwrap">
+      <div class="ref-logtitle"><span>Call trace</span><span id="ref-logcount" style="color:var(--text-dim);letter-spacing:0;font-weight:600">0 steps</span></div>
+      <div class="ref-log" id="ref-log">waiting for your first call…</div>
+    </div>
+    </div>
   </div>
 
   <p class="ref-line" style="font-size:12px;color:var(--text-dim)">Distinct wallets, not distinct humans: the page cannot check who is behind a wallet. Contract source: <span class="ref-mono">contracts/src/StakeLock.sol</span>.</p>
@@ -718,23 +729,52 @@
   const $ = id => document.getElementById(id);
   const pad = h => String(h).replace(/^0x/, '').padStart(64, '0');
   const hex = n => '0x' + BigInt(n).toString(16);
-  const eth = wei => (Number(wei) / 1e18).toString() + ' ETH';
+  const eth = wei => { const v = Number(wei) / 1e18; return (v === 0 ? '0' : v.toFixed(6).replace(/0+$/, '').replace(/\.$/, '')) + ' ETH'; };
   const short = a => a ? a.slice(0, 6) + '…' + a.slice(-4) : '—';
   const word = (h, i) => h.slice(2 + i * 64, 2 + (i + 1) * 64);
   const u = (h, i) => BigInt('0x' + word(h, i));
 
   let cfg = {}, account = '', bond = 0n, info = {};
 
+  function pickProvider() {
+    const eth = window.ethereum;
+    if (!eth) return null;
+    if (Array.isArray(eth.providers) && eth.providers.length) {
+      return eth.providers.find(p => p.isMetaMask) || eth.providers[0];
+    }
+    return eth;
+  }
+  const providerName = p => !p ? 'none'
+    : p.isMetaMask ? 'MetaMask'
+    : p.isRabby ? 'Rabby'
+    : p.isCoinbaseWallet ? 'Coinbase Wallet'
+    : p.isBraveWallet ? 'Brave Wallet'
+    : 'injected wallet';
+  let provider = pickProvider();
+  const withTimeout = (promise, ms, message) => Promise.race([
+    promise,
+    new Promise((_, reject) => setTimeout(() => reject(new Error(message)), ms))
+  ]);
+
+  let logCount = 0;
   const log = s => {
     const el = $('ref-log');
-    el.textContent = (el.textContent === '— call log —' ? '' : el.textContent + '\n') + s;
+    const t = new Date().toTimeString().slice(0, 8);
+    if (logCount === 0) el.textContent = '';
+    el.textContent += (logCount ? '\n' : '') + '[' + t + '] ' + s;
+    logCount += 1;
+    $('ref-logcount').textContent = logCount + (logCount === 1 ? ' step' : ' steps');
     el.scrollTop = el.scrollHeight;
   };
-  const say = s => { $('ref-state').textContent = s; };
+  const say = s => {
+    const el = $('ref-state');
+    el.textContent = s || '';
+    el.className = 'ref-state' + (s ? ' on' : '');
+  };
 
   async function rpc(method, params) {
-    if (account && window.ethereum) {
-      try { return await window.ethereum.request({ method, params }); }
+    if (account && provider) {
+      try { return await provider.request({ method, params }); }
       catch (e) { if (e?.data) throw e; /* otherwise fall through to the public RPC */ }
     }
     let res;
@@ -837,37 +877,87 @@
   async function send(label, data, value) {
     if (!account) { say('connect a wallet first'); return; }
     const bad = await preflight(data, value);
-    if (bad) { say(label + ' refused by the contract: ' + bad); log('✗ ' + label + ' → ' + bad); return; }
+    if (bad) { say(label + ' refused by the contract: ' + bad); log('refused ' + label + ' → ' + bad); return; }
     try {
-      const tx = await window.ethereum.request({ method: 'eth_sendTransaction', params: [{ from: account, to: cfg.contract, data, value: hex(value) }] });
-      log('→ ' + label + ' ' + tx);
+      log('send ' + label + ' · ' + eth(value) + ' · ' + data.slice(0, 10));
+      const tx = await provider.request({ method: 'eth_sendTransaction', params: [{ from: account, to: cfg.contract, data, value: hex(value) }] });
+      log('tx ' + tx);
       say(label + ' sent: ' + tx);
       await mine(tx);
-      log('✓ ' + label + ' mined');
+      log('mined ' + label);
       await readChain();
-    } catch (e) { say(label + ': ' + (e.message || e)); log('✗ ' + label + ' wallet → ' + (e.message || e)); }
+    } catch (e) { say(label + ': ' + (e.message || e)); log('wallet error ' + label + ' → ' + (e.message || e)); }
   }
 
   async function ensureChain() {
     const id = '0x' + CHAIN_ID.toString(16);
-    try { await window.ethereum.request({ method: 'wallet_switchEthereumChain', params: [{ chainId: id }] }); }
-    catch (e) {
-      if (e.code === 4902 || /unrecognized/i.test(e.message || '')) {
-        await window.ethereum.request({ method: 'wallet_addEthereumChain', params: [{ chainId: id, chainName: 'Base Sepolia', nativeCurrency: { name: 'Ether', symbol: 'ETH', decimals: 18 }, rpcUrls: [RPC], blockExplorerUrls: ['https://sepolia.basescan.org'] }] });
-      } else throw e;
+    try {
+      const current = await provider.request({ method: 'eth_chainId' });
+      if (String(current).toLowerCase() === id) return;
+    } catch (e) { /* some wallets do not answer eth_chainId before connecting */ }
+    try {
+      await provider.request({ method: 'wallet_switchEthereumChain', params: [{ chainId: id }] });
+      return;
+    } catch (e) {
+      if (e && e.code === 4001) throw new Error('network switch rejected in your wallet');
+    }
+    try {
+      await provider.request({ method: 'wallet_addEthereumChain', params: [{ chainId: id, chainName: 'Base Sepolia', nativeCurrency: { name: 'Ether', symbol: 'ETH', decimals: 18 }, rpcUrls: [RPC], blockExplorerUrls: ['https://sepolia.basescan.org'] }] });
+      await provider.request({ method: 'wallet_switchEthereumChain', params: [{ chainId: id }] }).catch(() => {});
+    } catch (e) {
+      throw new Error('could not switch to Base Sepolia: ' + (e?.message || e));
     }
   }
 
-  $('ref-connect').onclick = async () => {
-    if (!window.ethereum) { say('No browser wallet found. Use a wallet on Base Sepolia, or run scripts/referee.mjs.'); return; }
+  const connectBtn = $('ref-connect');
+  connectBtn.onclick = async () => {
+    const hint = $('ref-hint');
+    hint.style.display = 'none';
+    say('');
+    provider = pickProvider();
+    if (!provider) {
+      hint.innerHTML = 'No wallet found in this browser. Install <a href="https://metamask.io/download/" target="_blank" style="color:var(--amber)">MetaMask</a> or <a href="https://rabby.io" target="_blank" style="color:var(--amber)">Rabby</a>, switch to Base Sepolia, then reload — or run <span class="ref-mono">node scripts/referee.mjs</span> with your own key.';
+      hint.style.display = 'block';
+      return;
+    }
+    connectBtn.disabled = true;
+    connectBtn.textContent = 'Connecting…';
+    log('wallet detected: ' + providerName(provider) + (provider !== window.ethereum ? ' (chosen from window.ethereum.providers)' : ''));
     try {
-      const [addr] = await window.ethereum.request({ method: 'eth_requestAccounts' });
+      let accounts = [];
+      try { accounts = await provider.request({ method: 'eth_accounts' }); } catch (e) { /* needs a fresh request */ }
+      if (!accounts || !accounts.length) {
+        say('Waiting for your wallet — approve the connection in the ' + providerName(provider) + ' popup.');
+        accounts = await withTimeout(
+          provider.request({ method: 'eth_requestAccounts' }),
+          45000,
+          providerName(provider) + ' did not answer. Open the ' + providerName(provider) + ' extension icon in your toolbar, unlock it and approve this site, then click Connect wallet again.'
+        );
+      }
+      if (!accounts || !accounts.length) throw new Error('the wallet returned no account');
       await ensureChain();
-      account = addr;
-      log('connected ' + addr);
+      account = accounts[0];
+      connectBtn.textContent = 'Connected';
+      say('Wallet connected: ' + short(account) + ' on Base Sepolia.');
+      log('connected ' + account);
       await readChain();
-    } catch (e) { say('wallet: ' + (e.message || e)); }
+    } catch (e) {
+      connectBtn.disabled = false;
+      connectBtn.textContent = 'Connect wallet';
+      const m = e && e.code === 4001 ? 'request rejected in your wallet' : (e?.message || String(e));
+      say('Connect failed: ' + m);
+      hint.innerHTML = 'If no popup appeared, click the ' + providerName(provider) + ' icon in your browser toolbar, unlock it if needed and approve this site, then click Connect wallet again.';
+      hint.style.display = 'block';
+      log('connect failed → ' + m);
+    }
   };
+  if (provider && provider.on) {
+    provider.on('accountsChanged', accs => {
+      account = (accs && accs[0]) || '';
+      if (account) { connectBtn.textContent = 'Connected'; readChain(); }
+      else { connectBtn.disabled = false; connectBtn.textContent = 'Connect wallet'; say('Wallet disconnected.'); render(); }
+    });
+  }
   $('ref-join').onclick = () => send('join()', '0x' + SEL.join, bond);
   $('ref-leave').onclick = () => send('leave()', '0x' + SEL.leave, 0n);
   const vote = up => send(up ? 'review2(uphold)' : 'review2(reject)',
@@ -886,7 +976,13 @@
       $('ref-chip').textContent = 'no round';
       return;
     }
-    log('pinned ' + cfg.contract + ' · phase ' + (cfg.phase || 'unknown'));
+    log('round ' + cfg.contract + ' · phase ' + (cfg.phase || 'unknown'));
+    provider = pickProvider();
+    if (!provider) {
+      const hint = $('ref-hint');
+      hint.innerHTML = 'No wallet found in this browser. Install <a href="https://metamask.io/download/" target="_blank" style="color:var(--amber)">MetaMask</a> or <a href="https://rabby.io" target="_blank" style="color:var(--amber)">Rabby</a> to join, or run <span class="ref-mono">node scripts/referee.mjs</span> with your own key.';
+      hint.style.display = 'block';
+    }
     await readChain();
   })().catch(e => say('load: ' + (e.message || e)));
 })();
