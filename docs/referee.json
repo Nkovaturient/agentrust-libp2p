@@ -1,10 +1,10 @@
 {
   "chainId": 84532,
-  "contract": "0xd54536be8676afa8591d88ab0fa03767ed47729f",
+  "contract": "0x8bfa38c1e71be34ba6708cef1fd8eb33f926e0d9",
   "phase": "waiting_for_registry",
   "drawSize": 3,
   "posthocThreshold": 2,
   "reviewerBondWei": "50000000000000",
   "reviewWindowSeconds": 604800,
-  "openedAt": "2026-12-27T20:52:12.770Z"
+  "openedAt": "2026-12-27T21:23:40.498Z"
 }
