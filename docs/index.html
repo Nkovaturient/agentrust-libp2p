@@ -148,7 +148,7 @@
 
 <!-- STATS -->
 <div class="stats fade-in">
-  <div class="stat"><div class="stat-n">31</div><div class="stat-l">Measured Scenarios <span style="font-size:10px;opacity:.7">(19 local + 1 public path + 8 on-chain + 3 Base Sepolia)</span></div></div>
+  <div class="stat"><div class="stat-n">32</div><div class="stat-l">Measured Scenarios <span style="font-size:10px;opacity:.7">(19 local + 1 public path + 9 on-chain + 3 Base Sepolia)</span></div></div>
   <div class="stat"><div class="stat-n">62</div><div class="stat-l">Unit Tests</div></div>
   <div class="stat"><div class="stat-n">8</div><div class="stat-l">Max Delegation Depth</div></div>
   <div class="stat"><div class="stat-n">5</div><div class="stat-l">Docker Containers</div></div>
@@ -272,10 +272,10 @@
 
 <!-- EXPERIMENTS -->
 <section id="experiments" class="fade-in">
-  <div class="section-tag">31 Measured Scenarios</div>
+  <div class="section-tag">32 Measured Scenarios</div>
   <div class="sep"></div>
   <h2>What was <span class="hl">tested &amp; proven</span></h2>
-  <p class="lead">Every row is one scenario in <code style="font-family:monospace;color:var(--amber)">results/experiment-run-canonical.json</code> (31/31 passed) and one section in paper §6. Docker runs 01–05 only. Nothing here is a claim we did not run.</p>
+  <p class="lead">Every row is one scenario in <code style="font-family:monospace;color:var(--amber)">results/experiment-run-canonical.json</code> (32/32 passed) and one section in paper §6. Docker runs 01–05 only. Nothing here is a claim we did not run.</p>
   <table class="scenario-table">
     <thead><tr><th>#</th><th>Scenario</th><th>What it measures</th><th>Key metric</th></tr></thead>
     <tbody>
@@ -309,6 +309,7 @@
       <tr><td class="code">28</td><td><strong>Appeal window</strong></td><td>Upheld verdict held; bonded appeal reopens the second set</td><td>Finalize refused inside the window; appeal rejects and cancels; unappealed verdict finalizes</td></tr>
       <tr><td class="code">31</td><td><strong>Registry draw on Base Sepolia</strong></td><td>The registry-draw contract on a public testnet</td><td>Contract <code style="font-family:monospace;font-size:11px">0x68ef20…f3d5</code>, block 76901819; three distinct drawn after the verdict, non-drawn member refused, 2 of 3 settled; one deployer funded all ten keys</td></tr>
       <tr><td class="code">30</td><td><strong>Registry draw</strong></td><td>The second reviewer set is not a constructor argument: anyone joins a registry with their own bond, and members are drawn after a split verdict</td><td>No draw before the verdict; three distinct drawn members; a non-drawn member refused as <code style="font-family:monospace;font-size:11px;color:#EF9F27">not reviewer</code>; 1 of 3 cannot decide, 2 of 3 settle; a registry majority still dominates the draw</td></tr>
+      <tr><td class="code">32</td><td><strong>Referees that bond themselves</strong></td><td>No referee key is generated or funded by the deployer</td><td><code style="font-family:monospace;font-size:11px">deployerFundedReferees: 0</code>; each referee joins from its own balance; three drawn after a split verdict, non-drawn refused; funding independence, not separate operators</td></tr>
       <tr><td class="code">29</td><td><strong>Base Sepolia multisig</strong></td><td>The 27/28 contract on a public testnet: 2-of-3 proposers, 2-of-3 → 3-of-5 reviewers, appeal window</td><td>Contract <code style="font-family:monospace;font-size:11px">0xe6da95…2135</code>, block 76061207; split escalated, 2-of-5 could not decide, 3-of-5 upheld, appeal rejected and cancelled, unappealed verdict finalized; one deployer funded all signers, so signer independence is not claimed</td></tr>
     </tbody>
   </table>

@@ -1,0 +1,55 @@
+# Scenario 32 design — referees that pay their own bond
+
+Status: **[MEASURED] on anvil** (row `32-independent-referees`). Row 31 and row 29 still carry
+`signerIndependence: "not claimed"` because one deployer generated and funded every actor key. This
+scenario is the first one where the deployer funds no referee at all, and it ships the operator-side
+CLI so real referees can join and vote with their own keys.
+
+## The gap
+
+Rows 29 and 31 admitted the same limit in their own metrics: the deployer key generated the ten
+actor keys and sent them a float, so one wallet held every voting key. The contract enforces
+thresholds between keys, not independence between people; the runs proved mechanics, not operators.
+
+## What changed
+
+1. **`scripts/referee.mjs`** — the operator-side path. A referee runs it on their own machine with
+   `REFEREE_PRIVATE_KEY` in their own environment:
+   `status`, `join`, `leave`, `draw --hash`, and
+   `vote --hash --evidence --uphold|--reject [--set 1|2]`. It never prints a key and never receives
+   funds from the harness. `join()` sends the referee's own bond from the referee's own balance.
+2. **`STAKE_REFEREE_PKS`** on `npm run experiment:stake:public:multisig`. Six comma-separated keys
+   (five registry members and one leaver) supplied from outside: the script does not generate them
+   and does not fund them, and the row records `externalRefereeKeys: 6`,
+   `signersFundedByDeployer: 4` (the non-referee actors) and a `signerIndependence` string that says
+   funding independence, not separate machines.
+3. **Row 32** on anvil: a fresh registry deployment where the five referees are distinct accounts
+   that join with their own bond from their own prefunded balance, the deployer sends no transfer to
+   any of them (`deployerFundedReferees: 0`), one referee joins and leaves, a split 2-of-3 verdict
+   draws three of them, a non-drawn referee is refused as `not reviewer`, one of three is
+   `review pending`, two of three settle, and `balance == Σ accountedFor + Σ registryStake`.
+
+## Measured (anvil, row 32)
+
+| Check | Field |
+|---|---|
+| no transfer from the deployer to a referee; each join sent by the referee | `deployerFundedReferees: 0`, `refereesSelfFunded: true` |
+| five referees in the registry | `refereeRegistryFilled: true` |
+| one referee joined and left with the bond back | `refereeLeaveClean: true` |
+| no draw before the verdict, three drawn after it | `refDrawnAfterVerdict: true` |
+| all three drawn from the referee set | `refDrawnFromReferees: true` |
+| a non-drawn referee refused as `not reviewer` | `refOutsiderRefused: true` |
+| one of three `review pending` | `refQuorumRequired: true` |
+| two of three settled | `refSetSettles: true` |
+| `balance == Σ accountedFor + Σ registryStake` | `balanceConserved: true` |
+
+## Honest reading
+
+- Every referee account still lives on one anvil node driven by one script. This is **funding
+  independence**, not independent operators: the row's own `signerIndependence` field says the
+  operator claim is not made.
+- `STAKE_REFEREE_PKS` is supplied through the harness process, so it records that the deployer did
+  not generate or fund the keys. It does not prove which machine sent them.
+- The real test is five people running `scripts/referee.mjs` themselves against a deployed
+  contract. The CLI is that path; the row is only the plumbing and the bond accounting.
+- The registry majority and the block-randomness draw limits of §6.30 are unchanged.

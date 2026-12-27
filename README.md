@@ -184,7 +184,7 @@ Shared/distributed root-of-trust (scenario 07 is verifier-local only); capture-r
 | Protocol spec (draft) | ✅ Living doc |
 | Core `TrustManager` + GossipSub revoke | ✅ In repo |
 | Unit tests | ✅ Capability, delegation, Peer ID keys, revocation log, issuance limit, issuance work, root allowlist, transitive issuance, chain disclosure, subject rotation, capability score, redacted chain, o1js hidden chain, revocation mesh split, loopback partition, public-address guard, revocation drop, issuance work cost, stake gate, slashing evidence (62 tests) |
-| Experiments + JSON metrics | ✅ Local 01–15, 17–19, and 21, one public-path delay, and anvil stake/arbiter samples (20, 23–28, 30) in canonical JSON (31/31 passed); three Base Sepolia samples: 31 is the registry draw (contract `0x68ef20343c834bb9dd575339deb300ef6fa0f3d5`, block 76901819), 22 is the older 1-of-1 deploy (gas 935992/68453/147666), 29 is the scenario 27/28 contract (2-of-3 proposers, 2-of-3 → 3-of-5 reviewers, 60 s appeal window, contract `0xe6da95287a4c0209eaf339005b03f66046b62135`, block 76061207); Docker still 01–05 |
+| Experiments + JSON metrics | ✅ Local 01–15, 17–19, and 21, one public-path delay, and anvil stake/arbiter samples (20, 23–28, 30, 32) in canonical JSON (32/32 passed); row 32 is referees that bond themselves, with no referee key generated or funded by the deployer (funding independence, not separate operators); three Base Sepolia samples: 31 is the registry draw (contract `0x68ef20343c834bb9dd575339deb300ef6fa0f3d5`, block 76901819), 22 is the older 1-of-1 deploy (gas 935992/68453/147666), 29 is the scenario 27/28 contract (2-of-3 proposers, 2-of-3 → 3-of-5 reviewers, 60 s appeal window, contract `0xe6da95287a4c0209eaf339005b03f66046b62135`, block 76061207); Docker still 01–05 |
 | Docker distributed mesh + runner | ✅ `docker compose up` runs the suite end to end |
 | Paper | ✍️ Draft — §6 reports measured results from the committed run files |
 
@@ -200,10 +200,12 @@ npm run verify              # tests + one local run; see docs/REPRODUCTION.md
 npm run experiment          # local in-process 01–15, 17–19, 21; results/experiment-run-<timestamp>.json
 npm run experiment:wan      # one public-path delay; needs AGENTRUST_WAN_DIAL
 npm run experiment:bench    # 5 local runs; results/bench-summary.json
-npm run experiment:stake    # anvil + forge + cast; rows 20, 23–28 and 30
+npm run experiment:stake    # anvil + forge + cast; rows 20, 23–28, 30 and 32
 npm run experiment:stake:public  # Base Sepolia sample (22); needs a funded STAKE_DEPLOYER_PK
 npm run experiment:stake:public:multisig  # Base Sepolia 27/28 ABI (29); STAKE_DRAW_SIZE=3 gives the draw (31)
 ```
+
+A referee runs its own key: `node scripts/referee.mjs join|status|vote|draw|leave` with `REFEREE_PRIVATE_KEY`, `STAKE_CONTRACT` and `STAKE_RPC` in its own environment. `STAKE_REFEREE_PKS` on the public draw row takes six externally supplied referee keys the script does not generate or fund.
 
 The GitHub clone directory is `agentrust-libp2p`. The npm package name in this tree is `agentrustweave-libp2p`.
 
