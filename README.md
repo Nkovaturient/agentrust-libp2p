@@ -206,7 +206,23 @@ npm run experiment:stake:public:multisig  # Base Sepolia 27/28 ABI (29); STAKE_D
 npm run experiment:referee:open  # deploy a registry round, wait for 3 joiners, open the vote; writes docs/referee.json
 ```
 
-A referee runs its own key: `node scripts/referee.mjs join|status|vote|draw|leave` with `REFEREE_PRIVATE_KEY`, `STAKE_CONTRACT` and `STAKE_RPC` in its own environment, or uses the browser panel on the GitHub Pages site (section **Referee**): connect a wallet on Base Sepolia, join with its own bond, vote if drawn, settle. The page reads `docs/referee.json` and never sees a key. `STAKE_REFEREE_PKS` on the public draw row takes six externally supplied referee keys the script does not generate or fund.
+### Live referee round (Base Sepolia testnet, no real funds)
+
+The GitHub Pages site (section **Referee**) is a static page: no server, no key ever typed.
+
+| Step | Who runs it | What happens |
+|---|---|---|
+| Join the pool | any visitor | wallet sends `join()` with its own 0.00005 ETH bond; `Leave` returns it |
+| Open the vote | maintainer, locally | `npm run experiment:referee:open` deploys, waits for 3 joiners, files the dispute and draws 3 from the pool |
+| Vote if drawn | only the 3 drawn wallets | `review2()` with the same bond, uphold or reject; 2 of 3 decide |
+| Settle | anyone | `adjudicate()` once two of three voted |
+
+The maintainer script writes `docs/referee.json`, which the page reads; commit that file to point the
+shared page at the round. GitHub Pages cannot run Node, so the script never runs there — no CI/CD is
+needed, it is one local command with your own funded key. The same path is available on the command
+line: `node scripts/referee.mjs join|status|vote|draw|leave` with `REFEREE_PRIVATE_KEY`,
+`STAKE_CONTRACT` and `STAKE_RPC`; `STAKE_REFEREE_PKS` on the public draw row takes six externally
+supplied referee keys the script does not generate or fund.
 
 The GitHub clone directory is `agentrust-libp2p`. The npm package name in this tree is `agentrustweave-libp2p`.
 

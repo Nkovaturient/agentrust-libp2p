@@ -77,13 +77,18 @@ and `drawSize = 0`, which reproduces the 20–26 behaviour.
 
 ### Live referee round (browser panel)
 
-`npm run experiment:referee:open` deploys a registry contract (`drawSize = 3`, `posthocThreshold = 2`,
-7-day review window), writes `docs/referee.json`, waits until at least three people join from the
-page, then locks, slashes, challenges, splits the first-level review and calls `adjudicate` so the
-second set is drawn from whoever joined. It then rewrites `docs/referee.json` with the dispute hash
-and the drawn list. The page (`docs/index.html`, section **Referee**) is static: it reads the
-contract over `https://sepolia.base.org` and the visitor's wallet signs `join()`, `review2()` and
-`adjudicate()`. No key or transaction is ever handled by a server.
+`npm run experiment:referee:open` runs on your machine (GitHub Pages cannot run Node): it deploys a
+registry contract (`drawSize = 3`, `posthocThreshold = 2`, 7-day review window), writes
+`docs/referee.json`, waits until at least three people join from the page, then locks, slashes,
+challenges, splits the first-level review and calls `adjudicate` so the second set is drawn from
+whoever joined. It rewrites `docs/referee.json` with the dispute hash and the drawn list; commit it so
+the shared page points at the round.
+
+The page (`docs/index.html`, section **Referee**) is static: it reads the contract over
+`https://sepolia.base.org` and the visitor's wallet signs `join()`, `review2()` and `adjudicate()`.
+Join is open while the round is live; vote is enabled only for the three drawn wallets; settle is open
+to anyone once two of the three voted. No key or transaction is ever handled by a server, and no CI is
+needed.
 
 ### Measured row 31 (Base Sepolia, 2026-12-26)
 

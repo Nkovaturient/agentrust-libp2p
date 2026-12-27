@@ -67,9 +67,10 @@ npm run verify        # one local run + the 32-row canonical gate
 node scripts/referee.mjs status   # a referee's own key and bond, against a deployed contract
 ```
 
-The GitHub Pages site has a **Referee** section: connect a wallet on Base Sepolia, join the registry
-with your own bond, vote if drawn, and settle. `npm run experiment:referee:open` opens the round the
-page points at (`docs/referee.json`).
+The GitHub Pages site has a **Referee** section: connect a wallet on Base Sepolia, join the pool with
+your own bond, vote if you are drawn, and settle. The round is opened by the maintainer locally with
+`npm run experiment:referee:open`, which writes `docs/referee.json`; the page reads that file and
+never sees a key. Nothing runs on GitHub Pages itself and no CI is needed.
 
 Where things live: `paper/Agentrust-Libp2p.md` (§6 is the measured section),
 `docs/STATUS.md` (what is done and what is open), `docs/SCENARIO-32-DESIGN.md` (the newest step),

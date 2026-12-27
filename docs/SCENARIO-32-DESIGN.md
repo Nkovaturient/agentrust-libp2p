@@ -53,7 +53,18 @@ shown before a wallet prompt (`not reviewer`, `review pending`, `already joined`
 on the page and there is no server.
 
 `npm run experiment:referee:open` is the maintainer side: deploy, write `referee.json`, wait for
-three joiners, open the dispute and draw from the joined registry. `sepolia.base.org` sets
+three joiners, open the dispute and draw from the joined registry.
+
+Who does what:
+
+| Step | Acted by | Call | When it is enabled |
+|---|---|---|---|
+| Join the pool | any visitor | `join()` + 0.00005 ETH | round is `waiting_for_registry` or `vote_open` |
+| Vote | only the three drawn wallets | `review2(hash, evidence, bool)` + same bond | phase `vote_open` and your address is in `drawnOf(hash)` |
+| Settle | anyone | `adjudicate(hash)` | once two of the three drawn have voted |
+
+The page is static and never runs the maintainer script; the script writes `docs/referee.json`, which
+is committed so the shared page points at the live round. No CI/CD is required. `sepolia.base.org` sets
 `access-control-allow-origin` for the GitHub Pages origin only, so reading from the page works on
 GitHub Pages and falls back to the wallet's own RPC when one is connected.
 
