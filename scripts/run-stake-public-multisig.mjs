@@ -23,6 +23,10 @@
  *   STAKE_DRAW_SIZE       optional, default 0. Set to 3 with STAKE_APPEAL_WINDOW=0 to measure
  *                         the scenario 30 registry draw (row `31-stake-public-draw`) instead;
  *                         STAKE_POSTHOC_THRESHOLD (default 2) must then be set.
+ *   STAKE_REFEREE_PKS     optional, six comma-separated 0x keys (five registry members and one
+ *                         leaver) supplied by the referees themselves. When set, the script never
+ *                         generates or funds those keys and records them as externally supplied.
+ *                         Referees can also join and vote on their own with `scripts/referee.mjs`.
  *
  * Usage: npm run experiment:stake:public:multisig
  * Writes one row to results/experiment-run-canonical.json: `29-stake-public-multisig`, or
@@ -160,13 +164,28 @@ async function main () {
     }
   }
 
-  // Actors generated in-process: 1 proposer, 3 first-level reviewers, 5 second-level reviewers.
-  // The deployer is proposers[0]; proposers[2] is an unused address so the set is 2-of-3.
-  const ephemeral = Array.from({ length: drawSize > 0 ? 10 : 9 }, () => privateKeyToAccount(generatePrivateKey()))
+  // External referee keys: never generated or funded here. Only used by the draw row.
+  const externalRefereeKeys = (env('STAKE_REFEREE_PKS', '') || '')
+    .split(',').map(k => k.trim()).filter(Boolean)
+  let externalReferees = []
+  if (externalRefereeKeys.length > 0) {
+    if (externalRefereeKeys.length !== 6) throw new Error('STAKE_REFEREE_PKS needs six keys: five registry members and one leaver')
+    externalReferees = externalRefereeKeys.map(k => privateKeyToAccount(k.startsWith('0x') ? k : `0x${k}`))
+  }
+
+  // Actors generated in-process: 1 proposer, 3 first-level reviewers, 5 registry members and a
+  // leaver for the draw row. With external referee keys, the last six are not generated here.
+  const generatedCount = drawSize > 0 ? (externalReferees.length > 0 ? 4 : 10) : 9
+  const ephemeral = Array.from({ length: generatedCount }, () => privateKeyToAccount(generatePrivateKey()))
   const proposers = [account.address, ephemeral[0].address, privateKeyToAccount(generatePrivateKey()).address]
   const level1 = ephemeral.slice(1, 4)
   const level2 = ephemeral.slice(4, 9)
-  const clients = new Map(ephemeral.map(a => [a.address, createWalletClient({ account: a, chain: baseSepolia, transport })]))
+  const clients = new Map()
+  for (const a of [...ephemeral, ...externalReferees]) {
+    const client = createWalletClient({ account: a, chain: baseSepolia, transport })
+    clients.set(a.address, client)
+    clients.set(a.address.toLowerCase(), client)
+  }
 
   let deployLatencyMs = 0
   let contract = ''
@@ -222,14 +241,16 @@ async function main () {
 
   if (drawSize > 0) {
     // ── scenario 31: the second set is drawn from a live registry ─────────
-    const stay = ephemeral.slice(4, 9)
-    const leaver = ephemeral[9]
-    const memberClients = new Map(ephemeral.slice(4, 9).map(m => [m.address.toLowerCase(), clients.get(m.address)]))
+    const refereeSet = externalReferees.length > 0 ? externalReferees : ephemeral.slice(4, 10)
+    const stay = refereeSet.slice(0, 5)
+    const leaver = refereeSet[5]
+    const memberClients = new Map(stay.map(m => [m.address.toLowerCase(), clients.get(m.address.toLowerCase())]))
+    if (memberClients.has(undefined) || !clients.has(leaver.address.toLowerCase())) throw new Error('referee client missing')
 
-    for (const m of stay) await send(clients.get(m.address), 'join', [], reviewerBond)
-    await send(clients.get(leaver.address), 'join', [], reviewerBond)
+    for (const m of stay) await send(clients.get(m.address.toLowerCase()), 'join', [], reviewerBond)
+    await send(clients.get(leaver.address.toLowerCase()), 'join', [], reviewerBond)
     const sixIn = Number(await registrySize()) === 6
-    await send(clients.get(leaver.address), 'leave', [])
+    await send(clients.get(leaver.address.toLowerCase()), 'leave', [])
     const registryFilled = sixIn && Number(await registrySize()) === 5
     const joinedBySelf = true // every join() above is sent by the member's own key
 
@@ -253,10 +274,9 @@ async function main () {
 
     const notDrawn = stay.find(m => !drawn.includes(m.address.toLowerCase()))
     const outsider = await expectRevert(
-      clients.get(notDrawn.address), 'review2', [h1, r1.evidence.evidenceHash, true], /not reviewer/, reviewerBond
+      clients.get(notDrawn.address.toLowerCase()), 'review2', [h1, r1.evidence.evidenceHash, true], /not reviewer/, reviewerBond
     )
     const outsiderRefused = outsider.refused
-
 
     await send(memberClients.get(drawn[0]), 'review2', [h1, r1.evidence.evidenceHash, true], reviewerBond)
     const oneOfThree = await expectRevert(walletClient, 'adjudicate', [h1], /review pending/)
@@ -305,8 +325,11 @@ async function main () {
         drawnSetSettles,
         balanceConserved,
         registryStakeWei: registryStake.toString(),
+        externalRefereeKeys: externalReferees.length,
         signersFundedByDeployer: ephemeral.length,
-        signerIndependence: 'not claimed: one deployer funded every actor key; the runs prove threshold mechanics, not independent operators',
+        signerIndependence: externalReferees.length > 0
+          ? 'partial: the six referee keys were supplied from outside the deployer and never generated or funded by it; the deployer key still submitted the dispute and ran the harness, so this records funding independence, not separate machines'
+          : 'not claimed: one deployer funded every actor key; the runs prove threshold mechanics, not independent operators',
         disputeWindowSeconds: Number(disputeWindow),
         reviewWindowSeconds: Number(reviewWindow),
         bondsWei: {
