@@ -29,7 +29,7 @@ const canonical = JSON.parse(readFileSync(canonicalPath, 'utf8'))
 const ids = (canonical.scenarios ?? []).map(s => s.id)
 if (
   canonical.summary?.allPassed !== true
-  || canonical.scenarios?.length < 30
+  || canonical.scenarios?.length < 31
   || !ids.includes('06-issuance-flood')
   || !ids.includes('07-root-allowlist')
   || !ids.includes('08-transitive-issuance')
@@ -54,8 +54,9 @@ if (
   || !ids.includes('28-appeal-window')
   || !ids.includes('29-stake-public-multisig')
   || !ids.includes('30-registry-draw')
+  || !ids.includes('31-stake-public-draw')
 ) {
-  console.error('[verify] results/experiment-run-canonical.json is missing the pass including 06 through 30 (scenarios 22 and 29 are appended by `npm run experiment:stake:public` and `npm run experiment:stake:public:multisig`)')
+  console.error('[verify] results/experiment-run-canonical.json is missing the pass including 06 through 31 (scenarios 22 and 29 are appended by `npm run experiment:stake:public` and `npm run experiment:stake:public:multisig`)')
   process.exit(1)
 }
 
