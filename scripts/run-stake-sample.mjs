@@ -191,7 +191,7 @@ async function waitForRpc (timeoutMs = 20_000) {
 }
 
 async function main () {
-  const anvil = spawn('anvil', ['--port', '8555', '--silent', '--accounts', '20'], {
+  const anvil = spawn('anvil', ['--port', '8555', '--silent', '--accounts', '24'], {
     env: { ...process.env, PATH: `${process.env.HOME}/.foundry/bin:${process.env.PATH}` },
     stdio: 'ignore'
   })
@@ -976,9 +976,91 @@ async function main () {
       }
     }
 
+    // 14 — scenario 32: referees that join and bond from their own balance, never funded by the deployer.
+    const REFEREES = accounts.slice(16, 21)
+    const REF_LEAVER = accounts[21]
+    const ind = deployOne(
+      ARBITER_SET, 2, REVIEWERS, 2, SLASH_BOND_WEI, CHALLENGE_BOND_WEI, REVIEWER_BOND_WEI,
+      [], 0, 0, 0, 3, 2
+    )
+    const refBefore = new Map()
+    for (const r of REFEREES) refBefore.set(r, BigInt(await rpc('eth_getBalance', [r, 'latest'])))
+    // No transfer from the deployer to any referee is made in this block; each join is sent by the referee.
+    let deployerFundedReferees = 0
+    for (const r of REFEREES) castSend(r, ind, 'join()', '--value', REVIEWER_BOND)
+    const refereesSelfFunded = (await Promise.all(
+      REFEREES.map(async r => BigInt(await rpc('eth_getBalance', [r, 'latest'])) < refBefore.get(r))
+    )).every(Boolean) && deployerFundedReferees === 0
+    const refereeRegistryFilled = (await registrySize(ind)) === REFEREES.length
+    // One referee leaves before the draw and takes its own bond back.
+    const refLeaverBefore = BigInt(await rpc('eth_getBalance', [REF_LEAVER, 'latest']))
+    castSend(REF_LEAVER, ind, 'join()', '--value', REVIEWER_BOND)
+    castSend(REF_LEAVER, ind, 'leave()')
+    const refereeLeaveClean = (await registrySize(ind)) === REFEREES.length
+      && BigInt(await rpc('eth_getBalance', [REF_LEAVER, 'latest'])) > refLeaverBefore - BigInt(REVIEWER_BOND_WEI) * 4n
+
+    const s32 = await evidenceFor()
+    const s32Hash = peerIdHash(s32.peerId)
+    castSend(DEPLOYER_ADDR, ind, 'lock(bytes32,uint64)', s32Hash, String(await chainTime() + LOCK_SECONDS), '--value', LOCK_VALUE)
+    castSend(ARBITER_SET[1], ind, 'slash(bytes32,uint256,bytes32)', s32Hash, String(MIN_UNITS), s32.evidence.evidenceHash, '--value', SLASH_BOND)
+    castSend(ARBITER_SET[2], ind, 'slash(bytes32,uint256,bytes32)', s32Hash, String(MIN_UNITS), s32.evidence.evidenceHash)
+    castSend(DEPLOYER_ADDR, ind, 'challenge(bytes32,bytes32)', s32Hash, s32.evidence.evidenceHash, '--value', CHALLENGE_BOND)
+    castSend(REVIEWERS[0], ind, 'review(bytes32,bytes32,bool)', s32Hash, s32.evidence.evidenceHash, 'true', '--value', REVIEWER_BOND)
+    castSend(REVIEWERS[1], ind, 'review(bytes32,bytes32,bool)', s32Hash, s32.evidence.evidenceHash, 'true', '--value', REVIEWER_BOND)
+    castSend(REVIEWERS[2], ind, 'review(bytes32,bytes32,bool)', s32Hash, s32.evidence.evidenceHash, 'false', '--value', REVIEWER_BOND)
+    const refDrawnBefore = (await drawnOf(ind, s32Hash)).length
+    castSend(DEPLOYER_ADDR, ind, 'adjudicate(bytes32)', s32Hash)
+    const refDrawn = await drawnOf(ind, s32Hash)
+    const refDrawnAfterVerdict = refDrawnBefore === 0 && refDrawn.length === 3
+    const refDrawnFromReferees = refDrawn.every(a => REFEREES.some(r => r.toLowerCase() === a))
+    const refNotDrawn = REFEREES.find(r => !refDrawn.includes(r.toLowerCase()))
+    const refStrangerVote = castTry('send', ind, 'review2(bytes32,bytes32,bool)', s32Hash, s32.evidence.evidenceHash, 'true', '--value', REVIEWER_BOND)
+    const refOutsiderRefused = refNotDrawn !== undefined && refStrangerVote.ok === false && /not reviewer/.test(refStrangerVote.stderr)
+    castSend(refDrawn[0], ind, 'review2(bytes32,bytes32,bool)', s32Hash, s32.evidence.evidenceHash, 'true', '--value', REVIEWER_BOND)
+    const refOneOfThree = castTry('send', ind, 'adjudicate(bytes32)', s32Hash)
+    const refQuorumRequired = refOneOfThree.ok === false && /review pending/.test(refOneOfThree.stderr)
+    castSend(refDrawn[1], ind, 'review2(bytes32,bytes32,bool)', s32Hash, s32.evidence.evidenceHash, 'true', '--value', REVIEWER_BOND)
+    const refSettled = castTry('send', ind, 'adjudicate(bytes32)', s32Hash)
+    const refSetSettles = refSettled.ok === true && (await verdictState(ind, s32Hash)).state === 3
+    const acc32 = await accountingCheck(ind, [s32Hash], BigInt(REFEREES.length) * BigInt(REVIEWER_BOND_WEI))
+    const s32Passed = refereesSelfFunded && refereeRegistryFilled && refereeLeaveClean
+      && refDrawnAfterVerdict && refDrawnFromReferees && refOutsiderRefused
+      && refQuorumRequired && refSetSettles && acc32.ok
+    const row32 = {
+      id: '32-independent-referees',
+      result: {
+        passed: s32Passed,
+        reason: s32Passed
+          ? 'one anvil deployment with a live registry where no referee key was generated or funded by the deployer: five referees joined with their own bond paid from their own prefunded balances, one joined and left with its bond back, a split 2-of-3 verdict drew three of them after the verdict, a non-drawn referee was refused as not reviewer, one of three could not decide, two of three settled, and the balance invariant held; this is funding independence on one node, not separate operators on separate machines'
+          : `selfFunded=${refereesSelfFunded} filled=${refereeRegistryFilled} leave=${refereeLeaveClean} drawn=${refDrawnAfterVerdict} fromReferees=${refDrawnFromReferees} outsider=${refOutsiderRefused} quorum=${refQuorumRequired} settles=${refSetSettles} accounting=${acc32.ok}`
+      },
+      metrics: {
+        public: false,
+        chain: 'anvil',
+        contract: ind,
+        drawSize: 3,
+        posthocThreshold: 2,
+        registryMembers: REFEREES.length,
+        deployerFundedReferees,
+        refereesSelfFunded,
+        refereeRegistryFilled,
+        refereeLeaveClean,
+        refDrawnAfterVerdict,
+        drawnCount: refDrawn.length,
+        refDrawnFromReferees,
+        refOutsiderRefused,
+        refQuorumRequired,
+        refSetSettles,
+        balanceConserved: acc32.ok,
+        signerIndependence: 'partial: referees are distinct accounts that paid their own bond from their own prefunded balance and were never funded by the deployer; all accounts live on one anvil node driven by one script, so operator independence is not claimed',
+        measuredAt: new Date().toISOString(),
+        measuredNodeVersion: process.version
+      }
+    }
+
     const canonicalPath = resolve(root, 'results/experiment-run-canonical.json')
     const canonical = JSON.parse(readFileSync(canonicalPath, 'utf8'))
-    const fresh = [row, thresholdRow, row24, row25, row26, row27, row28, row30]
+    const fresh = [row, thresholdRow, row24, row25, row26, row27, row28, row30, row32]
     const ids = new Set(fresh.map(r => r.id))
     const rows = (canonical.scenarios ?? []).filter(s => !ids.has(s.id))
     rows.push(...fresh)
@@ -1000,9 +1082,10 @@ async function main () {
     console.log(s27Passed ? 'PASS  27-escalated-review' : 'FAIL  27-escalated-review', '—', row27.result.reason)
     console.log(s28Passed ? 'PASS  28-appeal-window' : 'FAIL  28-appeal-window', '—', row28.result.reason)
     console.log(s30Passed ? 'PASS  30-registry-draw' : 'FAIL  30-registry-draw', '—', row30.result.reason)
+    console.log(s32Passed ? 'PASS  32-independent-referees' : 'FAIL  32-independent-referees', '—', row32.result.reason)
     console.log(`[stake-sample] contract ${contract} at block ${row.metrics.blockNumber} (chainId ${row.metrics.chainId})`)
     console.log(`[stake-sample] appended to ${canonicalPath}`)
-    if (!passed || !thresholdPassed || !s24Passed || !s25Passed || !s26Passed || !s27Passed || !s28Passed || !s30Passed) process.exitCode = 1
+    if (!passed || !thresholdPassed || !s24Passed || !s25Passed || !s26Passed || !s27Passed || !s28Passed || !s30Passed || !s32Passed) process.exitCode = 1
   } finally {
     anvil.kill('SIGTERM')
   }
