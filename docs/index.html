@@ -35,6 +35,8 @@
   .btn-primary:hover{background:var(--teal-light);color:#0a1a13;transform:translateY(-1px)}
   .btn-outline{background:transparent;color:var(--text-muted);border:1px solid var(--border);padding:10px 24px;border-radius:8px;font-size:14px;font-weight:500;text-decoration:none;transition:border-color .15s,color .15s;display:inline-block}
   .btn-outline:hover{border-color:var(--teal);color:var(--teal-light)}
+  .btn-referee{background:var(--amber);color:#1a1200;padding:10px 24px;border-radius:8px;font-size:14px;font-weight:700;text-decoration:none;box-shadow:0 0 0 1px rgba(239,159,39,.5),0 0 22px rgba(239,159,39,.28);transition:transform .1s,box-shadow .15s;display:inline-block}
+  .btn-referee:hover{transform:translateY(-1px);box-shadow:0 0 0 1px var(--amber),0 0 28px rgba(239,159,39,.45)}
   .stats{display:flex;justify-content:center;border-top:1px solid var(--border);border-bottom:1px solid var(--border);background:var(--bg2);padding:28px 32px;flex-wrap:wrap}
   .stat{padding:0 40px;text-align:center;border-right:1px solid var(--border)}
   .stat:last-child{border-right:none}
@@ -126,7 +128,6 @@
   <ul class="nav-links">
     <li><a href="#architecture">Architecture</a></li>
     <li><a href="#experiments">Experiments</a></li>
-    <li><a href="#referee">Referee</a></li>
     <li><a href="#docker">Docker</a></li>
     <li><a href="#results">Benchmarks</a></li>
     <li><a href="#paper">Paper</a></li>
@@ -144,6 +145,7 @@
     <a class="btn-primary" href="https://github.com/Nkovaturient/agentrust-libp2p" target="_blank">View on GitHub</a>
     <a class="btn-outline" href="#paper">Read Paper Draft</a>
     <a class="btn-outline" href="#results">See Benchmarks</a>
+    <a class="btn-referee" href="#referee">Be a Referee →</a>
   </div>
 </div>
 
@@ -590,14 +592,16 @@
   .ref-btn.alt{background:transparent;border:1px solid var(--border);color:var(--text-muted)}
   .ref-state{font-size:11px;color:var(--amber);font-family:var(--mono);margin-top:8px;white-space:pre-wrap}
   .ref-log{font-family:var(--mono);font-size:11px;color:var(--text-dim);background:var(--bg);border:1px solid var(--border);border-radius:8px;padding:10px 12px;max-height:160px;overflow:auto;white-space:pre-wrap;margin-top:12px}
+  .ref-only{display:inline-block;font-size:12px;font-weight:600;color:var(--amber);background:rgba(239,159,39,.1);border:1px solid rgba(239,159,39,.3);border-radius:6px;padding:4px 10px;margin-bottom:14px}
   @media(max-width:640px){.ref-step{flex-direction:column}}
 </style>
 
 <section id="referee" class="fade-in">
   <div class="section-tag">Live · Base Sepolia</div>
   <div class="sep"></div>
-  <h2>Be a <span class="hl">referee</span> — from your own wallet</h2>
-  <p class="lead">Your own key, your own testnet ETH. No server, no key ever typed here. Each button is the same call <code>scripts/referee.mjs</code> makes, and the contract's own revert reason is shown verbatim.</p>
+  <h2>Be a <span class="hl">referee</span></h2>
+  <div class="ref-only">Testnet only — Base Sepolia, test ETH. No real funds, ever.</div>
+  <p class="lead">A peer's bond can be slashed when it misbehaves. One wallet should not decide that alone, so referees are drawn from an open pool and two of three settle the dispute. Join with your own wallet; vote if you are drawn.</p>
 
   <div class="ref-wrap">
     <div class="ref-head">
@@ -617,8 +621,8 @@
       <div class="ref-step">
         <div class="ref-num">2</div>
         <div class="ref-body">
-          <div class="ref-title">Connect your own wallet</div>
-          <div class="ref-line" id="ref-me">Not connected. The wallet signs; this page only builds the calldata.</div>
+          <div class="ref-title">Connect your wallet</div>
+          <div class="ref-line" id="ref-me">Your key stays in the wallet; this page only builds the call.</div>
           <button class="ref-btn" id="ref-connect">Connect wallet</button>
         </div>
       </div>
@@ -626,8 +630,8 @@
       <div class="ref-step">
         <div class="ref-num">3</div>
         <div class="ref-body">
-          <div class="ref-title">Join the reviewer registry</div>
-          <div class="ref-line" id="ref-join-line">Sends <span class="ref-mono">join()</span> with the exact bond the contract asks for, paid from your wallet.</div>
+          <div class="ref-title">Join the pool</div>
+          <div class="ref-line" id="ref-join-line">Post the bond to be eligible for a draw. <span class="ref-mono">Leave</span> returns it.</div>
           <button class="ref-btn" id="ref-join" disabled>Join registry</button>
           <button class="ref-btn alt" id="ref-leave" disabled>Leave</button>
         </div>
@@ -636,8 +640,8 @@
       <div class="ref-step">
         <div class="ref-num">4</div>
         <div class="ref-body">
-          <div class="ref-title">Vote, if you were drawn</div>
-          <div class="ref-line" id="ref-vote-line">No open dispute on this contract.</div>
+          <div class="ref-title">Vote if drawn</div>
+          <div class="ref-line" id="ref-vote-line">Two of the three drawn decide; everyone else is refused on-chain.</div>
           <button class="ref-btn" id="ref-uphold" disabled>Uphold</button>
           <button class="ref-btn alt" id="ref-reject" disabled>Reject</button>
         </div>
@@ -647,7 +651,7 @@
         <div class="ref-num">5</div>
         <div class="ref-body">
           <div class="ref-title">Settle</div>
-          <div class="ref-line" id="ref-settle-line">Permissionless: once two of the three drawn members have voted, anyone can call <span class="ref-mono">adjudicate()</span>.</div>
+          <div class="ref-line" id="ref-settle-line">Once two of three have voted, anyone can settle the bond.</div>
           <button class="ref-btn" id="ref-settle" disabled>Settle round</button>
         </div>
       </div>
@@ -657,7 +661,7 @@
     <div class="ref-log" id="ref-log">— call log —</div>
   </div>
 
-  <p class="ref-line" style="font-size:12px;color:var(--text-dim)">Honest ceiling: distinct wallets, not distinct humans. The bond is real and it is yours; the page cannot check who is behind the wallet. Contract source: <span class="ref-mono">contracts/src/StakeLock.sol</span>.</p>
+  <p class="ref-line" style="font-size:12px;color:var(--text-dim)">Distinct wallets, not distinct humans: the page cannot check who is behind a wallet. Contract source: <span class="ref-mono">contracts/src/StakeLock.sol</span>.</p>
 </section>
 
 <hr class="divider">
