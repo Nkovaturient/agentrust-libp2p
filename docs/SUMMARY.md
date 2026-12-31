@@ -62,7 +62,7 @@ punished; what remains is proving the judges are not all the same person.*
 ## Check it yourself
 
 ```bash
-npm test              # 62 tests
+npm test              # 66 tests
 npm run verify        # one local run + the 32-row canonical gate
 node scripts/referee.mjs status   # a referee's own key and bond, against a deployed contract
 ```

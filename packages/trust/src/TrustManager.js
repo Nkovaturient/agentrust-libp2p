@@ -104,6 +104,8 @@ import {
       this._workChallenges = new Map()
       // Opt-in stake gate. null = roots are accepted without a lock.
       this._stakePolicy = null
+      // tokenIds this node issued, so only the issuer may revoke them.
+      this._issuedTokenIds = new Set()
     }
 
     /**
@@ -224,17 +226,23 @@ import {
       this._transitiveRoots = new Set(peerIds)
     }
 
-    async _assertTransitiveSubject (subjectPeerId, priorChain) {
+    async _assertTransitiveSubject (subjectPeerId, priorChain, action, scope) {
       if (!this._transitiveRoots || this._transitiveRoots.has(this.peerId)) return
       if (!priorChain) throw new Error('subject lacks trusted capability')
       const result = await verifyChain(
         priorChain,
         subjectPeerId,
         (peerId) => this._resolvePublicKey(peerId),
-        this.registry.asSet(),
+        this.registry.asSet(priorChain),
         this._transitiveRoots
       )
       if (!result.valid) throw new Error('subject lacks trusted capability')
+      // A non-root issuer may only re-issue the capability the subject
+      // already holds, never widen its action or scope.
+      const held = priorChain[priorChain.length - 1]
+      if (held.action !== action || (held.scope ?? null) !== (scope ?? null)) {
+        throw new Error('subject lacks trusted capability')
+      }
     }
 
     async _resolvePublicKey (peerId) {
@@ -260,7 +268,7 @@ import {
      * @returns {object[]}  — a chain containing just this root token
      */
     async issue ({ subjectPeerId, action, scope, delegatable, ttlSeconds, priorChain, workNonce, workChallenge }) {
-      await this._assertTransitiveSubject(subjectPeerId, priorChain)
+      await this._assertTransitiveSubject(subjectPeerId, priorChain, action, scope)
 
       const config = readIssueLimitConfig()
       if (config) {
@@ -310,6 +318,7 @@ import {
         workChallenge: workBits != null ? workChallenge : null
       })
       if (config) this._issueTimes.push(Date.now())
+      this._issuedTokenIds.add(token.tokenId)
       console.log(`[TrustManager:${this._shortId()}] Issued token ${token.tokenId.slice(0, 8)}… → ${subjectPeerId.slice(0, 12)}… (${action})`)
       return [token] // returns as a chain (root-only)
     }
@@ -347,6 +356,7 @@ import {
         successor
       })
 
+      this._issuedTokenIds.add(newToken.tokenId)
       const extended = extendChain(parentChain, newToken)
       console.log(`[TrustManager:${this._shortId()}] Delegated → ${newSubjectPeerId.slice(0, 12)}… | chain: ${summariseChain(extended)}`)
       return extended
@@ -365,7 +375,7 @@ import {
         chain,
         claimedSubject,
         (peerId) => this._resolvePublicKey(peerId),
-        this.registry.asSet(),
+        this.registry.asSet(chain),
         this._trustedRootIssuers,
         rotations,
         readIssueWorkBits()
@@ -427,6 +437,9 @@ import {
      * @param {string} [reason]
      */
     async revoke ({ tokenId, reason = '' }) {
+      if (!this._issuedTokenIds.has(tokenId)) {
+        throw new Error('only the token issuer may revoke it')
+      }
       const event = await createRevocationEvent({
         tokenId,
         revokerPeerId: this.peerId,

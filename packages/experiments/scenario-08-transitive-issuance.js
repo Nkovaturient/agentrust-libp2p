@@ -48,7 +48,7 @@ export async function runScenario08 ({ issuer, delegatee, attacker }) {
 
     const proven = await attacker.trustManager.issue({
       subjectPeerId: delegatee.peerId,
-      action: 'relay:store',
+      action: 'relay:forward',
       delegatable: false,
       priorChain: prior
     })

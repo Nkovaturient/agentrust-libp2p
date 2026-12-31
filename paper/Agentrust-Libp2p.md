@@ -172,7 +172,7 @@ Each libp2p node instantiates a single `TrustManager`, which wraps:
 | `createNode.js` | ✅ Complete | libp2p node factory |
 | Experiment runner | ✅ Complete | Local scenarios 01–15, 17, and 18; Docker 01–05 |
 | Docker Compose testnet | ✅ Complete | `docker compose up` builds the image, forms the mesh, runs 5/5 scenarios (01–05), writes results to the host |
-| Unit tests | ✅ Complete | 62 tests |
+| Unit tests | ✅ Complete | 66 tests |
 | ZK hiding proof | ✅ Measured §6.13 | o1js; two Pasta-curve signatures; not an Ed25519 Peer ID chain |
 
 ### 5.3 Repository

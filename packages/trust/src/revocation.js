@@ -27,8 +27,9 @@ function loadStoredEvents (storePath) {
     if (!trimmed) continue
     try {
       const event = JSON.parse(trimmed)
-      if (event && typeof event.tokenId === 'string' && !store.has(event.tokenId)) {
-        store.set(event.tokenId, event)
+      if (event && typeof event.tokenId === 'string' && typeof event.revokedBy === 'string') {
+        const key = `${event.tokenId}:${event.revokedBy}`
+        if (!store.has(key)) store.set(key, event)
       }
     } catch {
       // Leave a corrupt line in the file and skip it. Revocation is append-only.
@@ -55,6 +56,10 @@ function persistEvent (storePath, event) {
  */
 export function createRevocationRegistry ({ storePath } = {}) {
   const store = loadStoredEvents(storePath)
+  const keyOf = (tokenId, signer) => `${tokenId}:${signer}`
+  const find = (tokenId, signer) => signer === undefined
+    ? [...store.values()].find(event => event.tokenId === tokenId)
+    : store.get(keyOf(tokenId, signer))
 
   return {
     /**
@@ -62,8 +67,8 @@ export function createRevocationRegistry ({ storePath } = {}) {
      * @param {string} tokenId
      * @returns {boolean}
      */
-    isRevoked (tokenId) {
-      return store.has(tokenId)
+    isRevoked (tokenId, issuer) {
+      return find(tokenId, issuer) !== undefined
     },
 
     /**
@@ -71,8 +76,8 @@ export function createRevocationRegistry ({ storePath } = {}) {
      * @param {string} tokenId
      * @returns {object|null}
      */
-    getEvent (tokenId) {
-      return store.get(tokenId) ?? null
+    getEvent (tokenId, issuer) {
+      return find(tokenId, issuer) ?? null
     },
 
     /**
@@ -81,10 +86,11 @@ export function createRevocationRegistry ({ storePath } = {}) {
      * @returns {boolean} — true if newly added, false if already known
      */
     record (event) {
-      if (!event || typeof event.tokenId !== 'string') return false
-      if (store.has(event.tokenId)) return false
+      if (!event || typeof event.tokenId !== 'string' || typeof event.revokedBy !== 'string') return false
+      const key = keyOf(event.tokenId, event.revokedBy)
+      if (store.has(key)) return false
       if (storePath) persistEvent(storePath, event)
-      store.set(event.tokenId, event)
+      store.set(key, event)
       return true
     },
 
@@ -93,7 +99,7 @@ export function createRevocationRegistry ({ storePath } = {}) {
      * @returns {string[]}
      */
     allRevokedIds () {
-      return [...store.keys()]
+      return [...store.values()].map(event => event.tokenId)
     },
 
     /**
@@ -108,8 +114,14 @@ export function createRevocationRegistry ({ storePath } = {}) {
      * Return a Set of all revoked tokenIds (passed directly to verifyToken).
      * @returns {Set<string>}
      */
-    asSet () {
-      return new Set(store.keys())
+    asSet (chain) {
+      if (!chain) return new Set([...store.values()].map(event => event.tokenId))
+      // Only a revocation signed by the token's own issuer counts.
+      return new Set(
+        chain
+          .filter(token => store.has(keyOf(token.tokenId, token.issuer)))
+          .map(token => token.tokenId)
+      )
     },
 
     size () {

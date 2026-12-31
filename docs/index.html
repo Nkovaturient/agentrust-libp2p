@@ -152,7 +152,7 @@
 <!-- STATS -->
 <div class="stats fade-in">
   <div class="stat"><div class="stat-n">32</div><div class="stat-l">Measured Scenarios <span style="font-size:10px;opacity:.7">(19 local + 1 public path + 9 on-chain + 3 Base Sepolia)</span></div></div>
-  <div class="stat"><div class="stat-n">62</div><div class="stat-l">Unit Tests</div></div>
+  <div class="stat"><div class="stat-n">66</div><div class="stat-l">Unit Tests</div></div>
   <div class="stat"><div class="stat-n">8</div><div class="stat-l">Max Delegation Depth</div></div>
   <div class="stat"><div class="stat-n">5</div><div class="stat-l">Docker Containers</div></div>
   <div class="stat"><div class="stat-n">0%</div><div class="stat-l">Forgery Accepted</div></div>
@@ -353,7 +353,7 @@
       </a>
       <figcaption>
         <div class="sph">4 — Unit tests</div>
-        <div class="spsub"><code style="font-family:monospace;font-size:11px">npm test</code>: 20 suites, 62 tests passed. Includes <code style="font-family:monospace;font-size:11px">stake.test.js</code>, <code style="font-family:monospace;font-size:11px">stake-evidence.test.js</code>, and <code style="font-family:monospace;font-size:11px">issuance-work-cost.test.js</code>.</div>
+        <div class="spsub"><code style="font-family:monospace;font-size:11px">npm test</code>: 21 suites, 66 tests passed. Includes <code style="font-family:monospace;font-size:11px">stake.test.js</code>, <code style="font-family:monospace;font-size:11px">stake-evidence.test.js</code>, and <code style="font-family:monospace;font-size:11px">issuance-work-cost.test.js</code>.</div>
       </figcaption>
     </figure>
     <figure class="shot">
@@ -414,7 +414,7 @@
       <tr><td>20 anvil stake sample</td><td><code style="font-family:monospace;font-size:11px">npm run experiment:stake</code> (foundry)</td><td>canonical → <code style="font-family:monospace;font-size:11px">20-stake-sample.metrics</code></td></tr>
       <tr><td>16 public path</td><td><code style="font-family:monospace;font-size:11px">npm run experiment:wan</code> + <code style="font-family:monospace;font-size:11px">npm run experiment:wan-issuer</code></td><td>canonical → <code style="font-family:monospace;font-size:11px">16-wan-revocation-delay.metrics.propagationMs</code></td></tr>
       <tr><td>Latency medians</td><td><code style="font-family:monospace;font-size:11px">npm run experiment:bench</code></td><td><code style="font-family:monospace;font-size:11px">results/bench-summary.json</code> · <code style="font-family:monospace;font-size:11px">medianOfPerRunMedians</code></td></tr>
-      <tr><td>Unit tests</td><td><code style="font-family:monospace;font-size:11px">npm test</code></td><td>62 tests, 20 suites; logs to stdout</td></tr>
+      <tr><td>Unit tests</td><td><code style="font-family:monospace;font-size:11px">npm test</code></td><td>66 tests, 21 suites; logs to stdout</td></tr>
       <tr><td>Submission gate</td><td><code style="font-family:monospace;font-size:11px">npm run verify</code></td><td>prints <code style="font-family:monospace;font-size:11px">[verify] canonical … allPassed=true (local, 28 scenarios)</code></td></tr>
     </tbody>
   </table>
@@ -467,7 +467,7 @@
       <div class="bench-label" style="margin-top:8px">Spread is the geometric draw. More hash rate finishes sooner: a bigger smoke test, not a difficulty wall.</div>
     </div>
     <div class="bench-card">
-      <h4>Test suite — 62 unit tests</h4>
+      <h4>Test suite — 66 unit tests</h4>
       <div class="bench-label">npm test · Jest · 20 suites</div>
       <div class="bar-row"><div class="bar-meta"><span class="bar-name">Capability, delegation, Peer ID keys</span><span class="bar-val">✓</span></div><div class="bar-track"><div class="bar-fill" style="width:100%"></div></div></div>
       <div class="bar-row"><div class="bar-meta"><span class="bar-name">Policy: limits, allowlist, work</span><span class="bar-val">✓</span></div><div class="bar-track"><div class="bar-fill" style="width:100%"></div></div></div>

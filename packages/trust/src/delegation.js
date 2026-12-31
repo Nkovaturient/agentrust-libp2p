@@ -93,6 +93,21 @@ export async function verifyChain (chain, claimedSubject, getPublicKey, revocati
       }
     }
 
+    // A delegated token may narrow the parent grant, never widen it.
+    if (i > 0) {
+      const parent = chain[i - 1]
+      const widened = token.action !== parent.action
+        || (token.scope ?? null) !== (parent.scope ?? null)
+        || !(Date.parse(token.expiresAt) <= Date.parse(parent.expiresAt))
+      if (widened) {
+        return {
+          valid: false,
+          reason: `Token at index ${i} widens its parent grant`,
+          depth: chain.length
+        }
+      }
+    }
+
     // All non-terminal tokens must be delegatable
     if (i < chain.length - 1 && !token.delegatable) {
       return {

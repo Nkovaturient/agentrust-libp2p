@@ -42,7 +42,7 @@ describe('TrustManager transitive issuance', () => {
 
     const issued = await coop.issue({
       subjectPeerId: known.peerId,
-      action: 'relay:store',
+      action: 'relay:forward',
       delegatable: false,
       priorChain: prior
     })
@@ -61,6 +61,26 @@ describe('TrustManager transitive issuance', () => {
       action: 'relay:forward',
       delegatable: false,
       priorChain: selfChain
+    })).rejects.toThrow('subject lacks trusted capability')
+  })
+
+  test('non-root cannot widen the action it re-issues', async () => {
+    const root = await party()
+    const cooperative = await party()
+    const known = await party()
+    const rootTm = manager(root)
+    const coop = manager(cooperative)
+    coop.setTransitiveIssuance([root.peerId])
+    const prior = await rootTm.issue({
+      subjectPeerId: known.peerId,
+      action: 'relay:forward',
+      delegatable: false
+    })
+    await expect(coop.issue({
+      subjectPeerId: known.peerId,
+      action: 'admin:*',
+      delegatable: false,
+      priorChain: prior
     })).rejects.toThrow('subject lacks trusted capability')
   })
 

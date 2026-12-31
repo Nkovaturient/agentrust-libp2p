@@ -20,9 +20,18 @@ import { randomUUID } from 'crypto'
  * We sort keys lexicographically and exclude 'signature'.
  */
 export function canonicalize (obj) {
-  const copy = { ...obj }
-  delete copy.signature
-  return JSON.stringify(copy, Object.keys(copy).sort())
+  return stableStringify(obj, true)
+}
+
+function stableStringify (value, isRoot = false) {
+  if (Array.isArray(value)) return `[${value.map(v => stableStringify(v)).join(',')}]`
+  if (value && typeof value === 'object') {
+    const keys = Object.keys(value)
+      .filter(key => !(isRoot && key === 'signature'))
+      .sort()
+    return `{${keys.map(key => `${JSON.stringify(key)}:${stableStringify(value[key])}`).join(',')}}`
+  }
+  return JSON.stringify(value) ?? 'null'
 }
 
 /**
